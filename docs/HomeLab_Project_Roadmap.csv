@@ -83,19 +83,25 @@ Feature,4.3,FOSS S3 Object Storage Migration (SeaweedFS / Garage),Transition fro
  2. Data migration from MinIO completed.
  3. Dependent workloads (Argo Workflows/Velero) re-routed to new S3 endpoint.
  4. MinIO operator and tenant cleanly decommissioned."
-Feature,4.4,Platform Lifecycle & Version Debt Remediation,"Execute a planned, declarative lifecycle upgrade across Plane 1 (Talos OS & Kubernetes via OpenTofu) and Plane 2/3 operators (Knative Operator/Serving, Cilium, ArgoCD, NGINX Ingress) to eliminate version skew and deprecated API warnings prior to Epic 5 observability and Zero-Trust hardening.",To Do,"1. All 3 Talos nodes upgraded declaratively via OpenTofu with zero cluster quorum loss.
+Feature,4.4,Platform Lifecycle & Version Debt Remediation,"Execute a planned, declarative lifecycle upgrade across Plane 1 (Talos OS & Kubernetes via OpenTofu) and Plane 2/3 operators (Knative Operator/Serving, Cilium, ArgoCD) and migrate retired ingress-nginx to Cilium Gateway API to eliminate version skew and deprecated API warnings prior to Epic 5 observability and Zero-Trust hardening.",To Do,"1. All 3 Talos nodes upgraded declaratively via OpenTofu with zero cluster quorum loss.
  2. Knative Operator & Serving upgraded to a Kubernetes-supported release with zero v1 Endpoints deprecation warnings.
- 3. Pinned core Helm charts (Cilium, ArgoCD, NGINX Ingress, ESO) audited and updated via GitOps.
- 4. End-to-end smoke tests (Longhorn, S3, Argo Workflows -> Knative scale-to-zero) pass post-upgrade."
+ 3. Pinned core Helm charts (Cilium, ArgoCD, ESO) audited and updated via GitOps.
+ 4. Retired ingress-nginx migrated to Cilium Gateway API (HTTPRoute + wildcard TLS) and cleanly decommissioned (ADR-0012).
+ 5. End-to-end smoke tests (Longhorn, S3, HTTPS Gateway, Argo Workflows -> Knative scale-to-zero) pass post-upgrade."
 Epic,5,Observability & Security Posture,"Implementing monitoring, alerting, hardening, and zero-trust policies.",To Do,"1. Metrics, logs, and traces visible in Grafana
  2. Security network policies enforced
- 3. Scheduled backups verified"
+ 3. Scheduled backups verified
+ 4. Internal PKI CA issuing certificates and distributing trust bundles"
 Feature,5.1,LGTM Stack Deployment,"Loki, Grafana, Tempo, Mimir for full-stack observability.",To Do,"1. Prometheus scraping all targets
  2. Grafana dashboards displaying cluster health"
 Feature,5.2,Network Policies,Hardening pod-to-pod communication. Implement default-deny CiliumNetworkPolicies across all namespaces.,To Do,"1. Default-deny policies active
  2. Namespace isolation verified via probe"
 Feature,5.3,Velero Disaster Recovery,Automated backups of cluster state and volumes. Configure automated backups to off-site S3/NAS.,To Do,"1. S3/Minio backup target reachable
  2. Successful restore of a test namespace"
+Feature,5.4,Internal PKI & Trust Distribution (cert-manager Private CA & trust-manager),Establish an internal Root/Intermediate Private CA hierarchy via cert-manager and automate public CA bundle projection across namespaces via trust-manager for database and service TLS.,To Do,"1. Internal Root/Intermediate CA ClusterIssuer active in cert-manager
+ 2. trust-manager distributing public CA trust bundles across target namespaces with CiliumNetworkPolicy webhook rules enforced
+ 3. Internal service/client TLS handshake verified via declarative validation workload
+ 4. Root CA private key Secret verified in Velero disaster recovery backup scope"
 Epic,6,Data Layer & Analytics,The 'ORSA' workload layer.,To Do,"1. RStudio/VSCode accessible via ingress
  2. Postgres clusters healthy
  3. ML workflow foundations verified"
