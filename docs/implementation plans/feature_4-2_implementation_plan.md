@@ -140,9 +140,12 @@ kubectl get crd -l app.kubernetes.io/instance=cert-manager -o custom-columns=CRD
 
 ---
 
-### Phase 3: Declarative ACME `ClusterIssuer`, Wildcard `Certificate` & Zero-Token-in-Git Secret Sync
+### Phase 3: Declarative Cloud DNS IaC, ACME `ClusterIssuer`, Wildcard `Certificate` & Zero-Token-in-Git Secret Sync
 * **Maps to DoD #1:** *`cert-manager` issuing Let's Encrypt certificates.*
 * **Proposed Changes:**
+  * **`infrastructure/cloud-gcp/` (`init-state.sh`, `main.tf`, `variables.tf`, `outputs.tf`, `terraform.tfvars`, `README.md`)**
+    * **What it does:** Declarative OpenTofu module (backed by isolated GitLab HTTP state `homelab-cloud-gcp`) that enables core GCP APIs on `nkester-homelab-platform`, provisions the `lab-nkester-com` Cloud DNS Managed Zone (`lab.nkester.com.`), creates a least-privilege Service Account (`cert-manager-dns01` with custom `dns.managedZones.list` + zone-scoped `roles/dns.admin`), and exposes its Base64 JSON key via sensitive output `gcp_clouddns_sa_key_base64` for GitLab CI/CD Variable `GCP_CLOUDDNS_SA_KEY`.
+    * **Why it is needed:** Eliminates imperative `gcloud` drift, keeps `.env`'s GitLab PAT narrowly scoped to Terraform state only, prevents `.json` private keys from ever touching local workstation disk, and establishes the reusable GCP landing zone for Feature 5.3 Velero DR.
   * **`infrastructure/networking/cert-manager/clouddns-external-secret.yaml`**
     * **What it does:** Declares an `ExternalSecret` (`clouddns-dns01-solver-sa`) in the `cert-manager` namespace referencing `ClusterSecretStore/gitlab-secret-store` to pull `GCP_CLOUDDNS_SA_KEY` from GitLab CI/CD Variables using `decodingStrategy: Base64` into Secret key `service-account.json`.
     * **Why it is needed:** Enforces **Zero-Token-in-Git** and prevents multi-line JSON newline corruption in GitLab CI/CD Variables while giving `cert-manager` least-privilege DNS write access to the `lab.nkester.com` Cloud DNS Managed Zone.
