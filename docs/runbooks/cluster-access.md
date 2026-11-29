@@ -1,56 +1,51 @@
 # Operational Runbook: Cluster UI, API & Service Access
 
-Centralized reference for accessing management UIs, extracting ephemeral session tokens, and running read-only service checks. Strictly adheres to the **Zero-Token-in-Git** policy—no credentials are stored here; all secrets are extracted dynamically from the cluster at runtime.
+Centralized reference for accessing management UIs over automated Let's Encrypt HTTPS (`*.lab.nkester.com`), extracting ephemeral session tokens, and running read-only service checks. Strictly adheres to the **Zero-Token-in-Git** policy—no credentials are stored here; all secrets are extracted dynamically from the cluster at runtime.
 
-> [!NOTE]
-> Once `cert-manager` and NGINX Ingress TLS routing are finalized in **Epic 4 (Feature 4.2)**, port-forward procedures below will be superseded by HTTPS ingress hostnames under `*.kester.lab`.
+## DNS Resolution (Zero-Config Across VLAN 1 Wi-Fi & VLAN 10 Ethernet)
+
+Google Cloud DNS (`infrastructure/cloud-gcp/`) publishes a wildcard `A` record (`*.lab.nkester.com -> 10.10.10.18`), so laptops and mobile phones on VLAN 1 Wi-Fi or VLAN 10 Ethernet resolve all enclave UIs automatically without per-device `/etc/hosts` edits *(and non-routable RFC 1918 keeps `10.10.10.18` unreachable from the external WAN)*.
+
+> [!TIP]
+> Remove any manual `10.10.10.18 ...` lines added during Feature 4.2 testing from `/etc/hosts` once `dig argocd.lab.nkester.com +short` returns `10.10.10.18`, keeping `/etc/hosts` solely as an optional fallback during extended ISP/WAN outages.
 
 ---
 
 ## 1. ArgoCD (GitOps Control Plane)
 
-* **Namespace:** `argocd` | **Service:** `svc/argocd-server` (`80/TCP`, `--insecure` mode)
-* **Local URL:** `http://localhost:8080`
+* **HTTPS Ingress URL:** `https://argocd.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
+* **Namespace:** `argocd` | **Backend Service:** `svc/argocd-server` (`80/TCP`, `--insecure` behind TLS termination)
 * **Username:** `admin`
-
-Start port-forward:
-```bash
-kubectl -n argocd port-forward svc/argocd-server 8080:80
-```
 
 Extract initial `admin` password:
 ```bash
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 --decode && echo
 ```
 
+*(Fallback port-forward if Ingress is under maintenance: `kubectl -n argocd port-forward svc/argocd-server 8080:80` → `http://localhost:8080`)*
+
 ---
 
 ## 2. Argo Workflows (DAG Orchestration)
 
-* **Namespace:** `argo-workflows` | **Service:** `svc/argo-server` (`2746/TCP`, **HTTPS** self-signed TLS)
-* **Local URL:** `https://localhost:2746` *(must explicitly include `https://`; hitting `http://` causes `connection reset by peer`)*
+* **HTTPS Ingress URL:** `https://workflows.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
+* **Namespace:** `argo-workflows` | **Backend Service:** `svc/argo-server` (`2746/TCP`, re-encrypted via `backend-protocol: HTTPS`)
 
-Start port-forward:
+Extract Bearer token (for UI login or REST API calls — **also update GitLab CI/CD Variable `ARGO_WORKFLOW_TOKEN` with this output after any Plane 1 cluster rebuild**):
 ```bash
-kubectl -n argo-workflows port-forward svc/argo-server 2746:2746
-```
-
-Extract Bearer token (if prompted by UI or for REST API calls):
-```bash
-echo "Bearer $(kubectl get secret gitlab-ci-runner-token -n argo-workflows -o jsonpath='{.data.token}' | base64 --decode | tr -d '\r\n')"
+kubectl get secret gitlab-ci-runner-token -n argo-workflows -o jsonpath='{.data.token}' | base64 --decode && echo
 ```
 
 ### Executing `knative-event-trigger` from the Argo Workflows UI
 
-1. Start the port-forward above and open **`https://localhost:2746`** in your browser (accept the self-signed TLS warning).
-2. *(Optional)* In a second terminal, watch `helloworld-go` scale from `0` -> `2/2 Running` -> `0`:
+1. Open **`https://workflows.lab.nkester.com`** in your browser and authenticate with `Bearer <TOKEN>` from above.
+2. *(Optional)* In a terminal, watch `helloworld-go` scale from `0` -> `2/2 Running` -> `0`:
 ```bash
 kubectl get pods -n default -l serving.knative.dev/service=helloworld-go -o wide -w
 ```
 3. In the left navigation bar, select **Workflow Templates** → click **`knative-event-trigger`** → click **Submit**.
 4. Leave `target_url` set to the default (`http://helloworld-go.default.svc.cluster.local`) and click **Submit**.
-5. The DAG executes `invoke-knative-function` (`curlimages/curl`), hitting CoreDNS across namespaces (`argo-workflows` -> `default`), waking `helloworld-go` via the Knative Activator, and completing **Succeeded** (green) within ~1–2 seconds.
-6. Inspect the execution status and HTTP response logs:
+5. Inspect the execution status and HTTP response logs:
 ```bash
 kubectl get workflows -n argo-workflows --sort-by=.metadata.creationTimestamp
 ```
@@ -58,12 +53,11 @@ kubectl get workflows -n argo-workflows --sort-by=.metadata.creationTimestamp
 kubectl logs -n argo-workflows -l workflows.argoproj.io/workflow=<WORKFLOW_NAME> -c main
 ```
 
-### Submitting `knative-event-trigger` via REST API (No Browser Required)
+### Submitting `knative-event-trigger` via HTTPS Ingress REST API (No Browser Required)
 
-With the port-forward active:
 ```bash
 TOKEN=$(kubectl get secret gitlab-ci-runner-token -n argo-workflows -o jsonpath='{.data.token}' | base64 --decode | tr -d '\r\n')
-curl -k -f -X POST "https://localhost:2746/api/v1/workflows/argo-workflows/submit" \
+curl -f -X POST "https://workflows.lab.nkester.com/api/v1/workflows/argo-workflows/submit" \
   -H "Authorization: Bearer ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"resourceKind":"WorkflowTemplate","resourceName":"knative-event-trigger"}'
@@ -73,12 +67,12 @@ curl -k -f -X POST "https://localhost:2746/api/v1/workflows/argo-workflows/submi
 
 ## 3. Knative Serving (Kourier Gateway)
 
-* **Namespace:** `knative-serving` | **LoadBalancer VIP:** `10.10.10.17` (Cilium eBPF LB-IPAM)
-* **External Domain:** `*.kester.lab` (via `Host:` header) | **Internal DNS:** `http://<svc>.<ns>.svc.cluster.local`
+* **Namespace:** `knative-serving` | **LoadBalancer VIP:** `10.10.10.17` (Pinned via `CiliumLoadBalancerIPPool/kourier-lb-pool`)
+* **External Domain:** `*.fn.lab.nkester.com` (`<svc>-<ns>.fn.lab.nkester.com` → `10.10.10.17` in Google Cloud DNS) | **Internal DNS:** `http://<svc>.<ns>.svc.cluster.local`
 
-Invoke `helloworld-go` externally through Kourier VIP:
+Invoke `helloworld-go` externally through Kourier VIP (resolves automatically via Cloud DNS):
 ```bash
-curl -i -H "Host: helloworld-go.default.kester.lab" http://10.10.10.17
+curl -i http://helloworld-go-default.fn.lab.nkester.com
 ```
 
 List all Knative Services and Revisions:
@@ -90,13 +84,10 @@ kubectl get ksvc,revision -A
 
 ## 4. Longhorn (Distributed Block Storage UI)
 
-* **Namespace:** `longhorn-system` | **Service:** `svc/longhorn-frontend` (`80/TCP`)
-* **Local URL:** `http://localhost:8081`
+* **HTTPS Ingress URL:** `https://longhorn.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
+* **Namespace:** `longhorn-system` | **Backend Service:** `svc/longhorn-frontend` (`80/TCP`)
 
-Start port-forward:
-```bash
-kubectl -n longhorn-system port-forward svc/longhorn-frontend 8081:80
-```
+*(Fallback port-forward if Ingress is under maintenance: `kubectl -n longhorn-system port-forward svc/longhorn-frontend 8081:80` → `http://localhost:8081`)*
 
 ---
 
@@ -110,7 +101,7 @@ Start port-forward to Console UI:
 kubectl -n minio-tenant port-forward svc/minio-console 9001:9090
 ```
 
-Inspect active MinIO services (if service port differs after tenant reconciliation):
+Inspect active MinIO services:
 ```bash
 kubectl get svc -n minio-tenant
 ```
@@ -132,4 +123,9 @@ kubectl get applications -n argocd
 Verify Cilium LoadBalancer VIP allocations (`10.10.10.17–10.10.10.25`):
 ```bash
 kubectl get svc -A --field-selector spec.type=LoadBalancer
+```
+
+Verify Let's Encrypt wildcard `Certificate` and active HTTPS `Ingress` routes:
+```bash
+kubectl get certificate,ingress -A
 ```
