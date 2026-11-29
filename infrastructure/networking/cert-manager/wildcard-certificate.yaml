@@ -5,11 +5,9 @@ metadata:
   namespace: ingress-nginx
 spec:
   secretName: lab-nkester-com-wildcard-tls
-  # Staged first against letsencrypt-staging to validate ESO + Cloud DNS TXT
-  # propagation without consuming Let's Encrypt production rate limits;
-  # promoted to letsencrypt-prod once Ready=True is confirmed.
+  # Promoted to letsencrypt-prod after Staging ACME DNS-01 validation succeeded
   issuerRef:
-    name: letsencrypt-staging
+    name: letsencrypt-prod
     kind: ClusterIssuer
     group: cert-manager.io
   dnsNames:
