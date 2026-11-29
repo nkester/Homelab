@@ -20,3 +20,15 @@ variable "dns_domain" {
   type        = string
   default     = "lab.nkester.com."
 }
+
+variable "ingress_vip" {
+  description = "Private RFC 1918 Cilium L2 LoadBalancer VIP for North-South HTTPS Ingress (VLAN 10)"
+  type        = string
+  default     = "10.10.10.18"
+}
+
+variable "kourier_vip" {
+  description = "Private RFC 1918 Cilium L2 LoadBalancer VIP for Knative Kourier Serverless Gateway (VLAN 10)"
+  type        = string
+  default     = "10.10.10.17"
+}

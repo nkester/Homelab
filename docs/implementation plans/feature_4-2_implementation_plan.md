@@ -79,10 +79,10 @@ Establish automated, publicly trusted SSL/TLS certificate lifecycle management (
 * **Selected: Option A — Retain `ingress-nginx` (`4.10.1`) in Feature 4.2, Migrate to Cilium Gateway API in Feature 4.4**
   * Completes Feature 4.2 on the existing `ingress-nginx` controller (`10.10.10.18`), documents the March 2026 upstream retirement in **ADR-0012**, and schedules migration to **Cilium Gateway API** in **Feature 4.4 (`Platform Lifecycle & Version Debt Remediation`)** alongside the Plane 1 Cilium/OpenTofu upgrade.
 
-### Decision 3: Internal DNS Resolution to `10.10.10.18` — **Option B Locked**
-* **Selected: Option B — Local `/etc/hosts` Mapping (Zero Lock-In for Future Local DNS Resolver)**
-  * Maps `*.lab.nkester.com` hostnames (`tls-test.lab.nkester.com`, `argocd.lab.nkester.com`, `longhorn.lab.nkester.com`, `workflows.lab.nkester.com`) to `10.10.10.18` locally on client workstations.
-  * Avoids RFC 1918 public DNS exposure and ER605 DNS Rebinding Protection risks while keeping the path completely open to deploy a self-hosted local DNS resolver (AdGuard/Pi-hole/CoreDNS + `external-dns`) later without modifying any Kubernetes or `cert-manager` manifests.
+### Decision 3: Internal DNS Resolution to `10.10.10.18` — **Option A Locked (Wildcard `A` Record in GCP Cloud DNS)**
+* **Selected: Option A — Declarative `google_dns_record_set` (`*.lab.nkester.com. -> 10.10.10.18`)**
+  * Publishes a wildcard `A` record in the isolated `lab-nkester-com` GCP Cloud DNS subzone via `infrastructure/cloud-gcp/main.tf`.
+  * Enables zero-config resolution across laptops and mobile phones on VLAN 1 Wi-Fi (including Android Private DNS / Chrome DoH clients) and VLAN 10 Ethernet without per-device `/etc/hosts` registration, while remaining non-routable RFC 1918 from the external WAN.
 
 ---
 
@@ -245,6 +245,6 @@ curl -sI "https://argocd.lab.nkester.com" | head -n 5
 
 * **Decision 1:** Locked — **Option A + GCP Cloud DNS Subzone (`lab.nkester.com`)** (`*.lab.nkester.com` wildcard Let's Encrypt ACME DNS-01 via `dns01.cloudDNS` + ESO `GCP_CLOUDDNS_SA_KEY` with `decodingStrategy: Base64`; Internal PKI & Trust Distribution logged as **Feature 5.4**).
 * **Decision 2:** Locked — **Option A** (Retain `ingress-nginx` for Feature 4.2; log ADR-0012; migrate to Cilium Gateway API in Feature 4.4).
-* **Decision 3:** Locked — **Option B** (Local `/etc/hosts` mapping to `10.10.10.18`; zero lock-in for future local DNS resolver).
+* **Decision 3:** Locked — **Option A** (Declarative `google_dns_record_set` wildcard `A` record `*.lab.nkester.com. -> 10.10.10.18` in GCP Cloud DNS).
 * **ER605 Pre-Flight:** Confirmed **ER605 v2 (`2.0.1 Build 20220223 Rel.68551`)**, Access Control list empty; TCP `80`/`443` reachability to `10.10.10.18` verified from both VLAN 10 and VLAN 1 Wi-Fi.
-* **Status:** **Phases 1 & 2 Verified** (`cert-manager` `v1.21.3` `Synced`/`Healthy`, CRDs registered, `gitlab-secret-store` `Valid`/`True`). Proceeding to **Phase 3**.
+* **Status:** **Phases 1–5 Complete** (pending OpenTofu wildcard `A` record apply and final documentation commit).
