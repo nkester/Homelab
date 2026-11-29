@@ -10,5 +10,8 @@ spec:
   config:
     network:
       ingress-class: "kourier.ingress.networking.knative.dev"
+      # Single-label <svc>-<ns> prefix ensures forward compatibility with
+      # X.509 wildcard TLS certificates (*.fn.lab.nkester.com) in Feature 4.4.
+      domain-template: "{{.Name}}-{{.Namespace}}.{{.Domain}}"
     domain:
-      kester.lab: ""
+      fn.lab.nkester.com: ""

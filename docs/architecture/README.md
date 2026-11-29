@@ -34,7 +34,7 @@ graph TD
     subgraph L2 [Layer II: Logical Network & Provisioning]
         Talos[Talos Linux]
         Cilium[Cilium CNI]
-        VIP[kube-vip]
+        VIP[Talos L2 VIP & Cilium LB-IPAM]
     end
 
     subgraph L1 [Layer I: Physical Infrastructure]
@@ -68,4 +68,5 @@ graph TD
 | Longhorn Storage | Layer III | Complete | [05-distributed-storage.md](./05-distributed-storage.md) |
 | External Secrets | Layer III | Complete | [06-external-secrets-integration.md](./06-external-secrets-integration.md) |
 | Object Storage (MinIO) | Layer III | Complete | [07-object-storage-foundation.md](./07-object-storage-foundation.md) |
-| Serverless Execution (Knative) | Layer III | In Progress | [08-serverless-execution.md](./08-serverless-execution.md) |
+| Serverless Execution (Knative) | Layer III | Complete | [08-serverless-execution.md](./08-serverless-execution.md) |
+| Ingress, TLS & Cloud DNS Edge | Layer III | Complete | [09-ingress-and-tls.md](./09-ingress-and-tls.md) |

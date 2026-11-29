@@ -37,6 +37,7 @@ Documentation and configurations are organized by functional layers to isolate f
 - **[Longhorn Distributed Storage](../../infrastructure/storage/README.md)**: Block storage orchestration and volume replication policies.
 - **[External Secrets Management](./architecture/06-external-secrets-integration.md)**: Integration with GitLab CI/CD Variables via External Secrets Operator.
 - **[Serverless Execution (Knative)](./architecture/08-serverless-execution.md)**: Scale-to-zero FaaS control plane, Kourier gateway, and Argo Workflows triggers.
+- **[Ingress, TLS & Cloud DNS Edge](./architecture/09-ingress-and-tls.md)**: Automated Let's Encrypt wildcard TLS (`*.lab.nkester.com`) via GCP Cloud DNS subzone delegation and North-South HTTPS routing.
 
 ### Layer IV: Workload Layer
 *Focus: Analytic applications and data persistence.*

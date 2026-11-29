@@ -18,6 +18,13 @@ spec:
     targetRevision: 4.10.1 # Current stable
     helm:
       releaseName: ingress-nginx
+      values: |
+        controller:
+          extraArgs:
+            default-ssl-certificate: "ingress-nginx/lab-nkester-com-wildcard-tls"
+          service:
+            annotations:
+              lbipam.cilium.io/ips: "10.10.10.18"
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: ingress-nginx

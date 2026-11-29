@@ -18,9 +18,9 @@ Below is the folder structure for the project:
 
 ```text
 .
-├── .agents                  # Specifications for Gemini agents and specific workflows
+├── .agents                  # Specifications for Gemini agents and specialized skills
 │   ├── rules                # Always on agent instructions describing the role, persona, operating principles, interaction styles, and state management instructions
-│   └── workflows            # Specific instructions for actions like initiating a feature and closing a feature
+│   └── skills               # Specialized skills (feature-initiation, security-screening, commit-message, interaction-summary, retrospective)
 ├── apps                     # The "Workload" layer
 │   ├── analytics            # RStudio, VSCode, KubeFlow manifests
 │   └── database             # CloudNativePG configurations
@@ -36,7 +36,8 @@ Below is the folder structure for the project:
 │   ├── bootstrap            # Talos machine configs (templates)
 │   │   ├── argo-workflows   # Argo Workflows manifests
 │   │   └── gitlab-runner    # GitLab Runner manifests
-│   ├── networking           # Cilium and Ingress manifests
+│   ├── cloud-gcp            # Google Cloud DNS subzone & hybrid DR OpenTofu IaC
+│   ├── networking           # Cilium, cert-manager, and Ingress manifests
 │   ├── serverless           # knative service manifests
 │   └── storage              # Longhorn and S3 configurations
 └── scripts                  # Helper scripts for talosctl or maintenance
@@ -151,17 +152,17 @@ Legend:
 
       - Implement persistent, replicated block storage.
 
-  🔵 Feature 4.2: Ingress & cert-manager
+  ✅ Feature 4.2: Ingress & cert-manager
 
       - Implement automated SSL/TLS and HTTP routing.
 
-  🔲 Feature 4.3: FOSS S3 Object Storage Migration (SeaweedFS / Garage)
+  🔵 Feature 4.3: FOSS S3 Object Storage Migration (SeaweedFS / Garage)
 
       - Transition cluster object storage from deprecated MinIO to an unencumbered FOSS S3 backend.
 
   🔲 Feature 4.4: Platform Lifecycle & Version Debt Remediation
 
-      - Execute planned declarative upgrades across Talos OS, Knative Operator/Serving, and core Helm charts prior to Epic 5 observability and Zero-Trust hardening.
+      - Execute planned declarative upgrades across Talos OS, Knative Operator/Serving, and core Helm charts, migrate retired ingress-nginx to Cilium Gateway API, and deploy a LAN service portal prior to Epic 5.
 
 🔲 Epic 5: Observability & Security Posture
 
@@ -176,6 +177,10 @@ Legend:
   🔲 Feature 5.3: Disaster Recovery via Velero
 
       - Automate backups to an external location.
+
+  🔲 Feature 5.4: Internal PKI & Trust Distribution
+
+      - Establish an internal cert-manager Private CA hierarchy and trust-manager bundle distribution.
 
 🔲 Epic 6+: Future Analytic Layers (Summary)  
 
@@ -197,9 +202,9 @@ I developed a custom AI expert Senior Platform Engineer that is experienced with
 
 During Epics 0 - 2, I interacted with Gemini through the web app. I found this useful until the codebase grew and managing state became more difficult. I have since started using [Google's Antigravity IDE](https://antigravity.google/) to handle Gemini integration, which has been a significant improvement for code understanding and context management. 
 
-The Gemini Agent's instructions are recorded in the file [.agents/rules/gitops-lab-architect.md](.agents/rules/gitops-lab-architect.md)  
+The Gemini Agent's operating constitution and four specialized role personas (`Architect`, `Builder`, `Executor`, and `Auditor`) are recorded in [.agents/rules/](.agents/rules/) ([homelab-core.md](.agents/rules/homelab-core.md)).
 
-I've also developed specific prompts to assist with Agile Project Management processes like feature planning and retrospectives. These are located in the [.agents/workflows](/.agents/workflows) directory. 
+I've also developed specific skills to assist with Agile Project Management processes like feature planning and retrospectives. These are located in the [.agents/skills](/.agents/skills) directory. 
 
 # What is Next
 

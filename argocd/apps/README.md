@@ -8,9 +8,9 @@ This directory contains declarative Kubernetes `Application` CRD manifests manag
 2. **Sync Wave Ordering:** Application manifests placed here define `argocd.argoproj.io/sync-wave` annotations to control dependency execution order:  
    * **Wave -1:** System Configuration (`system-config.yaml` - CiliumIdentity exclusion rules).
    * **Wave 0:** Core Networking & Platform Operators (`cilium-lb-ipam.yaml`, `argo-workflows.yaml`, `gitlab-runner.yaml`, `external-secrets-operator.yaml`).
-   * **Wave 1:** Storage, Ingress & Runtime Operators (`longhorn.yaml`, `ingress-nginx.yaml`, `knative-operator.yaml`, `minio-operator.yaml`).
-   * **Wave 2:** Storage Topology, Stateful Tenants & Serverless Control Plane (`longhorn-config.yaml`, `minio-tenant.yaml`, `knative-serving.yaml`).
-   * **Wave 3+:** Workload Layer (CloudNativePG, RStudio, VSCode).  
+   * **Wave 1:** Storage, Ingress, TLS & Runtime Operators (`longhorn.yaml`, `ingress-nginx.yaml`, `cert-manager.yaml`, `external-secrets-config.yaml`, `knative-operator.yaml`, `minio-operator.yaml`).
+   * **Wave 2:** Storage Topology, TLS Issuers, Stateful Tenants & Serverless Control Plane (`longhorn-config.yaml`, `cert-manager-config.yaml`, `minio-tenant.yaml`, `knative-serving.yaml`).
+   * **Wave 3+:** Ingress Routing & Workload Layer (`ingress-routes.yaml`, CloudNativePG, RStudio, VSCode).  
 3. **Active Managed Applications:**
    * [`system-config.yaml`](/argocd/apps/system-config.yaml): Sync Wave `-1` - ArgoCD System Configuration (ADR-0006).
    * [`cilium-lb-ipam.yaml`](/argocd/apps/cilium-lb-ipam.yaml): Sync Wave `0` - Cilium LoadBalancer IPAM & L2 Announcement.
@@ -20,7 +20,10 @@ This directory contains declarative Kubernetes `Application` CRD manifests manag
    * [`external-secrets-config.yaml`](/argocd/apps/external-secrets-config.yaml): Sync Wave `1` - External Secrets Cluster Stores.
    * [`longhorn.yaml`](/argocd/apps/longhorn.yaml): Sync Wave `1` - Longhorn Distributed Block Storage.
    * [`longhorn-config.yaml`](/argocd/apps/longhorn-config.yaml): Sync Wave `2` - Longhorn Declarative Multi-Disk Node Configuration (`longhorn.io/v1beta2` `Node` CRs).
-   * [`ingress-nginx.yaml`](/argocd/apps/ingress-nginx.yaml): Sync Wave `1` - Ingress NGINX Controller.
+   * [`ingress-nginx.yaml`](/argocd/apps/ingress-nginx.yaml): Sync Wave `1` - Ingress NGINX Controller (Default Wildcard TLS; migrating to Cilium Gateway API in Feature 4.4 per ADR-0012).
+   * [`cert-manager.yaml`](/argocd/apps/cert-manager.yaml): Sync Wave `1` - CNCF cert-manager TLS Lifecycle Controller (`v1.21.3`).
+   * [`cert-manager-config.yaml`](/argocd/apps/cert-manager-config.yaml): Sync Wave `2` - Let's Encrypt ACME DNS-01 `ClusterIssuer`s, Cloud DNS `ExternalSecret`, and `*.lab.nkester.com` Wildcard `Certificate`.
+   * [`ingress-routes.yaml`](/argocd/apps/ingress-routes.yaml): Sync Wave `3` - Production HTTPS `Ingress` Routes (`argocd`, `longhorn`, `workflows`).
    * [`knative-operator.yaml`](/argocd/apps/knative-operator.yaml): Sync Wave `1` - Knative Serving Operator.
    * [`minio-operator.yaml`](/argocd/apps/minio-operator.yaml): Sync Wave `1` - MinIO Object Storage Operator.
    * [`minio-tenant.yaml`](/argocd/apps/minio-tenant.yaml): Sync Wave `2` - MinIO S3 Tenant Data Plane.
