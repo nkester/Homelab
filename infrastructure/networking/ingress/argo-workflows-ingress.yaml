@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argo-workflows-server
+  namespace: argo-workflows
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # argo-server (v3.5.4 quick-start-minimal) listens with self-signed TLS on 2746/TCP
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+spec:
+  ingressClassName: nginx
+  # Served by ingress-nginx default-ssl-certificate (lab-nkester-com-wildcard-tls)
+  tls:
+    - hosts:
+        - workflows.lab.nkester.com
+  rules:
+    - host: workflows.lab.nkester.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argo-server
+                port:
+                  number: 2746

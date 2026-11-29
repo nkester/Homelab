@@ -1,26 +1,26 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: tls-echo
-  namespace: ingress-validation
+  name: longhorn-frontend
+  namespace: longhorn-system
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
 spec:
   ingressClassName: nginx
-  # Omits secretName so ingress-nginx serves the cluster-wide default wildcard
-  # certificate (ingress-nginx/lab-nkester-com-wildcard-tls) across namespaces.
+  # Served by ingress-nginx default-ssl-certificate (lab-nkester-com-wildcard-tls)
   tls:
     - hosts:
-        - tls-test.lab.nkester.com
+        - longhorn.lab.nkester.com
   rules:
-    - host: tls-test.lab.nkester.com
+    - host: longhorn.lab.nkester.com
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: tls-echo
+                name: longhorn-frontend
                 port:
                   number: 80
