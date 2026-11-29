@@ -22,6 +22,9 @@ spec:
         controller:
           extraArgs:
             default-ssl-certificate: "ingress-nginx/lab-nkester-com-wildcard-tls"
+          service:
+            annotations:
+              lbipam.cilium.io/ips: "10.10.10.18"
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: ingress-nginx

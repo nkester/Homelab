@@ -1,6 +1,6 @@
 # Cloud Edge & Disaster Recovery IaC (`infrastructure/cloud-gcp`)
 
-Declarative OpenTofu root module managing Google Cloud Platform (`nkester-homelab-platform`) edge and disaster recovery resources for the bare-metal Kubernetes enclave.
+Declarative OpenTofu root module managing Google Cloud Platform (`nkester-homelab-platform`) edge and disaster recovery resources for the bare-metal Kubernetes enclave (including the `lab.nkester.com.` Cloud DNS subzone, wildcard `*.lab.nkester.com. -> 10.10.10.18` `A` record, and least-privilege `cert-manager` DNS-01 IAM).
 
 ## Architectural Boundaries
 * **Isolated Remote State (`homelab-cloud-gcp`):** Hard-pinned in [`init-state.sh`](./init-state.sh) to `/api/v4/projects/32259774/terraform/state/homelab-cloud-gcp`, strictly decoupled from `infrastructure/bootstrap` (`homelab-bootstrap`) so cloud DNS and Feature 5.3 Velero DR storage remain operable even if the physical cluster is offline.

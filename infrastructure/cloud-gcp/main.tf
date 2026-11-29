@@ -85,6 +85,30 @@ resource "google_dns_managed_zone" "lab" {
   depends_on = [time_sleep.wait_for_apis]
 }
 
+# Wildcard A record mapping *.lab.nkester.com to the private RFC 1918 Cilium L2
+# Ingress VIP (10.10.10.18), enabling zero-config resolution across VLAN 1 Wi-Fi
+# (including mobile DoH / Private DNS clients) and VLAN 10 Ethernet while
+# remaining non-routable from the external WAN.
+resource "google_dns_record_set" "lab_wildcard" {
+  provider     = google.quota
+  name         = "*.${var.dns_domain}"
+  managed_zone = google_dns_managed_zone.lab.name
+  type         = "A"
+  ttl          = 300
+  rrdatas      = [var.ingress_vip]
+}
+
+# Wildcard A record mapping *.fn.lab.nkester.com to Knative Kourier VIP
+# (10.10.10.17), replacing the legacy *.kester.lab placeholder.
+resource "google_dns_record_set" "knative_wildcard" {
+  provider     = google.quota
+  name         = "*.fn.${var.dns_domain}"
+  managed_zone = google_dns_managed_zone.lab.name
+  type         = "A"
+  ttl          = 300
+  rrdatas      = [var.kourier_vip]
+}
+
 resource "google_service_account" "cert_manager_dns01" {
   provider     = google.quota
   account_id   = "cert-manager-dns01"
