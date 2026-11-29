@@ -2,9 +2,21 @@
 
 Centralized reference for accessing management UIs over automated Let's Encrypt HTTPS (`*.lab.nkester.com`), extracting ephemeral session tokens, and running read-only service checks. Strictly adheres to the **Zero-Token-in-Git** policy—no credentials are stored here; all secrets are extracted dynamically from the cluster at runtime.
 
+## Active Routable Endpoints Directory
+
+| Service | Routable URL / Endpoint | VIP | Protocol / TLS | Namespace / Backend | Authentication |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **ArgoCD UI & API** | `https://argocd.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `argocd/argocd-server:80` | `admin` + Secret password |
+| **Argo Workflows UI & API** | `https://workflows.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `argo-workflows/argo-server:2746` | `Bearer` SA Token |
+| **Longhorn Storage UI** | `https://longhorn.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `longhorn-system/longhorn-frontend:80` | Enclave Network Isolation |
+| **Knative Serverless (`fn`)** | `http://<svc>-<ns>.fn.lab.nkester.com` *(e.g. `http://helloworld-go-default.fn.lab.nkester.com`)* | `10.10.10.17` | HTTP *(TLS in Feature 4.4)* | `knative-serving/kourier:80` | Workload-specific |
+| **Kubernetes API Server** | `https://10.10.10.10:6443` | `10.10.10.10` | HTTPS (Talos Cluster PKI) | Control Plane (`controlplane-1`) | Client Cert (`kubeconfig`) |
+
+---
+
 ## DNS Resolution (Zero-Config Across VLAN 1 Wi-Fi & VLAN 10 Ethernet)
 
-Google Cloud DNS (`infrastructure/cloud-gcp/`) publishes a wildcard `A` record (`*.lab.nkester.com -> 10.10.10.18`), so laptops and mobile phones on VLAN 1 Wi-Fi or VLAN 10 Ethernet resolve all enclave UIs automatically without per-device `/etc/hosts` edits *(and non-routable RFC 1918 keeps `10.10.10.18` unreachable from the external WAN)*.
+Google Cloud DNS (`infrastructure/cloud-gcp/`) publishes wildcard `A` records (`*.lab.nkester.com -> 10.10.10.18` and `*.fn.lab.nkester.com -> 10.10.10.17`), so laptops and mobile phones on VLAN 1 Wi-Fi or VLAN 10 Ethernet resolve all enclave UIs and serverless endpoints automatically without per-device `/etc/hosts` edits *(and non-routable RFC 1918 keeps both VIPs unreachable from the external WAN)*.
 
 > [!TIP]
 > Remove any manual `10.10.10.18 ...` lines added during Feature 4.2 testing from `/etc/hosts` once `dig argocd.lab.nkester.com +short` returns `10.10.10.18`, keeping `/etc/hosts` solely as an optional fallback during extended ISP/WAN outages.
