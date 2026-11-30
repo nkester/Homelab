@@ -1,0 +1,31 @@
+# Temporary Sync Wave 3 Application validating Argo Workflows S3 artifact round-trip (DoD #3).
+# Deleted via Git once Workflow/s3-artifact-roundtrip-test reports Succeeded + S3_ARTIFACT_ROUNDTRIP_OK.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: s3-workflow-validation
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: ci-cd
+    platform.homelab/category: validation
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://github.com/nkester/homelab.git'
+    targetRevision: argocd-deploy
+    path: infrastructure/bootstrap/s3-workflow-validation
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: argo-workflows
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
