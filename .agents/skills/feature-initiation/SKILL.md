@@ -14,8 +14,9 @@ Objective: Establish operational context, verify alignment with GitOps and Agile
 - Review `docs/Retrospective.csv` to extract relevant lessons learned, technical debt warnings, and best practices from previous iterations.
 - Query the repository `git log` and recent codebase changes to establish the current declarative state and ensure no configuration drift exists before proceeding.
 
-### 2. Hardware, Firmware & Upstream Supply-Chain Pre-Flight Audit
+### 2. Hardware, Firmware, Local Tooling & Upstream Supply-Chain Pre-Flight Audit
 - **Hardware & Firmware Guardrails:** If the Feature involves networking (e.g., ER605, Orbi), storage (Longhorn provisioning), or bare-metal host modifications (Talos machine configs), explicitly request current hardware firmware versions and node resource states from the user to preempt vendor-specific constraints.
+- **Local CLI & Token Scope Check:** Before planning OpenTofu providers or local CLI workflows (`gcloud`, `tofu`, etc.), verify binary availability (`command -v`) and confirm fine-grained PAT/API token scopes with the user.
 - **Upstream Supply-Chain & Version-Skew Audit:** Before selecting Helm charts, operators, or container images, perform live upstream verification (Search-Before-Write) to confirm:
   - Active FOSS licensing and public container registry availability (preventing supply-chain or registry-deprecation deadlocks).
   - Exact API, CRD, and Helm `values.yaml` schema compatibility with the live Kubernetes version (e.g., `v1.36.1`) and current ArgoCD version.
@@ -33,5 +34,6 @@ Objective: Establish operational context, verify alignment with GitOps and Agile
 - Conclude each phase in the action plan with a defined validation step.
 - Provide the exact deterministic read-only commands (`kubectl`, `talosctl`, `cilium status`, `curl`) required to prove the DoD criterion is met, with each command in its own separate markdown code block and scoped to prevent terminal scrollback clipping.
 
-### 5. Gate Check
-- Halt execution. Present the action plan and require explicit user approval before writing manifests or executing the first phase.
+### 5. Gate Check & Role Handoff (`Architect` [Carbon] -> `Builder` [Neon])
+- **Target Initiation Role & Model:** Execute `/feature-initiation` as **`Architect`** (`role-architect.md`) on **Gemini 4 Carbon** so long-horizon multi-epic implications and failure domains are reasoned through upfront.
+- **Gate Check & Cross-Model Handoff:** Halt execution, present `feature_#-#_implementation_plan.md`, and await explicit user approval of all Two-Option decisions. Once approved, prompt the user to switch to **Gemini 4 Neon** (`**Builder**, review the Feature X.Y plan for execution traps and begin Phase 1`) so an independent model challenges practical CRD/CLI details and authors the implementation manifests.

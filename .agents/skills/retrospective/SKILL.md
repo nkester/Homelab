@@ -9,8 +9,9 @@ Objective: Formally conclude the feature lifecycle, eliminate documentation drif
 
 ## Execution Steps
 
-### 1. GitOps State Verification
+### 1. GitOps State Verification & Carbon-Pinned Security Screening
 - Verify with the user that all configurations have been committed to the GitLab repository and successfully synchronized via ArgoCD. Confirm no manual/imperative state remains on the cluster.
+- **Mandatory Closeout Security Gate (`/security-screening` — Pinned to Carbon):** Read and execute `.agents/skills/security-screening/SKILL.md` (either directly in-place if the active session is on **Gemini 4 Carbon**, or via a Carbon-pinned read-only `swarm` auditor if running on Neon/Hydrogen). Any `CRITICAL` or `HIGH` security finding blocks feature closeout until declaratively remediated.
 
 ### 2. Documentation & Architectural Parity Audit
 Perform a systematic audit of all historical architecture artifacts and documentation to eliminate technical debt and drift resulting from the completed sprint:

@@ -5,7 +5,7 @@ description: Generate concise, repository-compliant Git commit messages followin
 
 # Commit Message Generator
 
-Generate Git commit messages that strictly match the homelab repository's established commit taxonomy and GitOps hygiene rules.
+Generate Git commit messages that strictly match the homelab repository's established commit taxonomy and GitOps hygiene rules. *(Model Routing Note: Safe and recommended to execute on **Gemini 4 Hydrogen** (`Low`/`Medium`) to conserve quota during routine phase commits).*
 
 ## Commit Format
 
