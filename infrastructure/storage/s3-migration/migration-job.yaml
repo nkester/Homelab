@@ -1,0 +1,105 @@
+# Temporary declarative S3-to-S3 migration Job (minio-tenant -> seaweedfs-s3).
+# Uses MIT-licensed rclone/rclone:1.76.0 with env-only remote configuration (readOnlyRootFilesystem).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: s3-minio-to-seaweedfs-migration
+  namespace: s3-migration
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rclone-migrate
+          image: rclone/rclone:1.76.0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          env:
+            - name: RCLONE_CONFIG
+              value: "/dev/null"
+            - name: RCLONE_CONFIG_MINIO_TYPE
+              value: "s3"
+            - name: RCLONE_CONFIG_MINIO_PROVIDER
+              value: "Minio"
+            - name: RCLONE_CONFIG_MINIO_ENDPOINT
+              value: "http://minio.minio-tenant.svc.cluster.local:80"
+            - name: RCLONE_CONFIG_MINIO_FORCE_PATH_STYLE
+              value: "true"
+            - name: RCLONE_CONFIG_MINIO_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: s3-migration-creds
+                  key: MINIO_ROOT_USER
+            - name: RCLONE_CONFIG_MINIO_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: s3-migration-creds
+                  key: MINIO_ROOT_PASSWORD
+            - name: RCLONE_CONFIG_SEAWEED_TYPE
+              value: "s3"
+            - name: RCLONE_CONFIG_SEAWEED_PROVIDER
+              value: "Other"
+            - name: RCLONE_CONFIG_SEAWEED_ENDPOINT
+              value: "http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333"
+            - name: RCLONE_CONFIG_SEAWEED_REGION
+              value: "us-east-1"
+            - name: RCLONE_CONFIG_SEAWEED_FORCE_PATH_STYLE
+              value: "true"
+            - name: RCLONE_CONFIG_SEAWEED_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: s3-migration-creds
+                  key: S3_ADMIN_ACCESS_KEY
+            - name: RCLONE_CONFIG_SEAWEED_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: s3-migration-creds
+                  key: S3_ADMIN_SECRET_KEY
+          command:
+            - /bin/sh
+            - -eu
+            - -c
+            - |
+              echo "=== 1. Ensuring baseline platform buckets on SeaweedFS ==="
+              for b in test-bucket velero-backups argo-artifacts; do
+                rclone mkdir "seaweed:${b}"
+              done
+
+              echo "=== 2. Discovering buckets on MinIO Tenant (minio.minio-tenant:80) ==="
+              BUCKETS=$(rclone lsf --dirs-only minio: | sed 's:/$::')
+              if [ -z "${BUCKETS}" ]; then
+                echo "No buckets found on MinIO Tenant (0 buckets to migrate)."
+              else
+                echo "Discovered MinIO buckets:"
+                echo "${BUCKETS}"
+                for b in ${BUCKETS}; do
+                  echo "=== Migrating bucket: ${b} ==="
+                  rclone mkdir "seaweed:${b}"
+                  rclone sync "minio:${b}" "seaweed:${b}" --stats-one-line -v
+                  echo "=== Verifying checksums for bucket: ${b} ==="
+                  rclone check "minio:${b}" "seaweed:${b}" --one-way
+                done
+              fi
+
+              echo "=== 3. Verified target buckets on SeaweedFS ==="
+              rclone lsd seaweed:
+              echo "MIGRATION_COMPLETE_OK"
