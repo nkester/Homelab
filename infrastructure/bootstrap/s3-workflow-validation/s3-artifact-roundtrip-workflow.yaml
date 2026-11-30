@@ -1,0 +1,71 @@
+# Temporary 2-step DAG Workflow validating end-to-end S3 artifact upload & download
+# against seaweedfs-s3.seaweedfs.svc.cluster.local:8333 (bucket: argo-artifacts).
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  name: s3-artifact-roundtrip-test
+  namespace: argo-workflows
+spec:
+  entrypoint: s3-roundtrip-dag
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  templates:
+    - name: s3-roundtrip-dag
+      dag:
+        tasks:
+          - name: producer
+            template: produce-artifact
+          - name: consumer
+            dependencies:
+              - producer
+            template: consume-artifact
+            arguments:
+              artifacts:
+                - name: payload-bundle
+                  from: "{{tasks.producer.outputs.artifacts.payload-bundle}}"
+
+    - name: produce-artifact
+      container:
+        image: alpine:3.19
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        command: ["/bin/sh", "-eu", "-c"]
+        args:
+          - |
+            mkdir -p /tmp/bundle
+            echo "seaweedfs-s3-roundtrip-verified-$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/bundle/payload.txt
+            (cd /tmp/bundle && sha256sum payload.txt > payload.sha256)
+            cat /tmp/bundle/payload.sha256
+      outputs:
+        artifacts:
+          - name: payload-bundle
+            path: /tmp/bundle
+
+    - name: consume-artifact
+      inputs:
+        artifacts:
+          - name: payload-bundle
+            path: /tmp/bundle
+      container:
+        image: alpine:3.19
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        command: ["/bin/sh", "-eu", "-c"]
+        args:
+          - |
+            cd /tmp/bundle
+            sha256sum -c payload.sha256
+            cat payload.txt
+            echo "S3_ARTIFACT_ROUNDTRIP_OK"

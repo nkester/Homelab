@@ -8,10 +8,28 @@ resources:
   - gitlab-runner-rbac.yaml
   - dag-workflow-template.yaml
   - knative-trigger-workflow-template.yaml
+  - argo-s3-external-secret.yaml
 
-images:
-  - name: minio/minio
-    newName: pgsty/minio
-    newTag: RELEASE.2026-08-04T00-00-00Z
-
-
+patches:
+  # Strip bundled sandbox MinIO resources from quick-start-minimal.yaml (Decision 2 — Option B)
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: minio
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: minio
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: my-minio-cred
+  # Re-route both artifact ConfigMaps to SeaweedFS S3 (single-document patches for Kustomize v5+)
+  - path: artifact-repositories-patch.yaml
+  - path: workflow-controller-configmap-patch.yaml
