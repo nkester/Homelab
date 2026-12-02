@@ -3,7 +3,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  name: s3-artifact-roundtrip-test
+  name: s3-seaweedfs-roundtrip-test
   namespace: argo-workflows
 spec:
   entrypoint: s3-roundtrip-dag
