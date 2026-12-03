@@ -46,6 +46,12 @@ Use the most specific domain scope matching the changed files:
 2. Verify **Zero-Token-in-Git**: confirm no secrets, PATs, private keys, or placeholder credentials are staged. If detected, halt and warn the user immediately.
 3. Check for mixed concerns (e.g., cluster manifests mixed with closeout governance docs); if present, recommend atomic commit splits.
 4. Output the exact `git commit -m "..."` command inside a standalone markdown code block ready for the user to execute manually.
+5. **Two-Step Feature-Branch → `argocd-deploy` Sync Convention:** Whenever a commit modifies cluster-reconciled manifests (`/argocd`, `/infrastructure`, `/apps`), NEVER output `git push origin HEAD:argocd-deploy`. Always provide:
+   - `git push origin <active-feature-branch>` in its own standalone code block, AND
+   - A standalone `text` block containing the standardized merge commit message for merging the feature branch into `argocd-deploy`:
+     ```text
+     <type>: (<scope>) merge <concise summary> into argocd-deploy
+     ```
 
 ## Examples
 - `feat: (networking) deploy cert-manager and NGINX Ingress Controller via ArgoCD`

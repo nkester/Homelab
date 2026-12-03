@@ -1,0 +1,133 @@
+# Sync Wave 2: Official SeaweedFS (Apache-2.0) FOSS S3 Object Storage via native ArgoCD Helm.
+# Delegates block redundancy to Longhorn (2x synchronous replicas) via replication "000"
+# to avoid double-replication HDD write amplification while preserving node-loss survivability.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: seaweedfs
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: storage
+    platform.homelab/category: object-storage
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://seaweedfs.github.io/seaweedfs/helm'
+    chart: seaweedfs
+    targetRevision: 4.56.0
+    helm:
+      releaseName: seaweedfs
+      values: |
+        global:
+          enableReplication: false
+          replicationPlacement: "000"
+
+        master:
+          enabled: true
+          replicas: 1
+          defaultReplication: "000"
+          metricsPort: 9327
+          data:
+            type: "persistentVolumeClaim"
+            size: "2Gi"
+            storageClass: "longhorn"
+          logs:
+            type: "emptyDir"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+
+        volume:
+          enabled: true
+          replicas: 2
+          metricsPort: 9327
+          dataDirs:
+            - name: data
+              type: "persistentVolumeClaim"
+              size: "50Gi"
+              storageClass: "longhorn"
+              maxVolumes: 0
+          logs:
+            type: "emptyDir"
+          affinity: |
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    labelSelector:
+                      matchExpressions:
+                        - key: app.kubernetes.io/component
+                          operator: In
+                          values:
+                            - volume
+                    topologyKey: kubernetes.io/hostname
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+
+        filer:
+          enabled: true
+          replicas: 1
+          defaultReplicaPlacement: "000"
+          metricsPort: 9327
+          s3:
+            enabled: false
+          data:
+            type: "persistentVolumeClaim"
+            size: "5Gi"
+            storageClass: "longhorn"
+          logs:
+            type: "emptyDir"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+
+        # Standalone stateless S3 gateway isolates authenticated S3 API (:8333)
+        # from unauthenticated Master (:9333) and Filer (:8888) admin UIs.
+        s3:
+          enabled: true
+          replicas: 1
+          port: 8333
+          enableAuth: true
+          existingConfigSecret: "seaweedfs-s3-secret"
+          metricsPort: 9327
+          logs:
+            type: "emptyDir"
+          createBuckets:
+            - name: test-bucket
+              anonymousRead: false
+            - name: velero-backups
+              anonymousRead: false
+            - name: argo-artifacts
+              anonymousRead: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: seaweedfs
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

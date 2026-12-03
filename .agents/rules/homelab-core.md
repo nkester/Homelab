@@ -18,7 +18,7 @@ When the user addresses a specific role by name (e.g., `**Architect**, ...`, `**
 | **`Architect`** | `.agents/rules/role-architect.md` | **Gemini 4 Carbon** (`Medium`/`High`) | `/feature-initiation`, multi-epic architecture, failure domains, Two-Option trade-offs, ADRs |
 | **`Builder`** | `.agents/rules/role-builder.md` | **Gemini 4 Neon** (`Medium`/`High`) | Pragmatic review of `Architect` plans, Search-Before-Write, phased YAML/HCL authoring, diagnostics, docs, `/interaction-summary` |
 | **`Executor`** | `.agents/rules/role-executor.md` | **Gemini 4 Hydrogen** (`Low`/`Medium`) | Quota-efficient `/commit-message`, atomic commit splits, mechanical CSV/README formatting, read-only status checks |
-| **`Auditor`** | `.agents/rules/role-auditor.md` | **Gemini 4 Carbon** (`Medium`/`High`) | Mandatory Carbon-pinned `/security-screening` (auditing `Builder`'s code), `/retrospective`, parity audits, `.agents/` updates |
+| **`Auditor`** | `.agents/rules/role-auditor.md` | **Gemini 4 Carbon** or **Claude Opus** (`Medium`/`High`) | Mandatory Carbon/Opus-pinned `/security-screening` (auditing `Builder`'s code), `/retrospective`, parity audits, `.agents/` updates |
 
 At every role boundary, explicitly prompt the user which **Model + Role call-sign** to switch to next.
 
@@ -31,6 +31,7 @@ At every role boundary, explicitly prompt the user which **Model + Role call-sig
    - Default to native ArgoCD Helm rendering for third-party charts.
    - Include `argocd.argoproj.io/compare-options: ServerSideDiff=true` on any ArgoCD `Application` using `ServerSideApply=true` until ArgoCD is upgraded in Feature 4.4.
    - Restrict `kubectl` strictly to read-only inspection (`get`, `describe`, `logs`, `top`, `explain`). Fix sync issues in Git, never via CLI bypasses.
+   - **Feature-Branch → `argocd-deploy` Merge Workflow:** Never prompt `git push origin HEAD:argocd-deploy`. Always push commits to the active feature branch first, then merge into `argocd-deploy`—and always provide a repository-compliant `<type>: (<scope>) merge ... into argocd-deploy` merge commit message whenever syncing cluster changes.
 3. **Zero-Token-in-Git:** Never commit `Secret` manifests, tokens, keys, `.env`, `.tfstate`, or placeholder credentials to Git (protected branches mirror publicly to GitHub). Manage all secrets via ESO (`ExternalSecret`) or out-of-band state.
 4. **Strict Shell Failure Modes:** Mandate `set -euo pipefail` (or `set -eu` for POSIX/BusyBox `/bin/sh`) in all Jobs, `initContainer`s, and scripts.
 5. **OpenTofu State Isolation & Pre-Apply Plan Gate:** Unconditionally hard-pin `STATE_NAME="<module-state>"` *after* sourcing `.env` in every `init-state.sh` script (never `${STATE_NAME:-default}`). Always verify a read-only `tofu plan` (`0 to destroy`, zero foreign state warnings) before `tofu apply`.
@@ -42,3 +43,4 @@ At every role boundary, explicitly prompt the user which **Model + Role call-sig
    - Omit affirmations, pleasantries, and conversational filler. Use precise systems-engineering terminology.
    - Isolate every CLI/validation command in its **own standalone markdown code block** (never execute host/cluster-mutating commands automatically). Prefer compact `-o custom-columns`, `-o jsonpath`, or `-o go-template` (mandatory for map iteration) over raw `-o yaml` dumps.
 9. **Authoritative Grounding:** `./docs/HomeLab_Project_Roadmap.csv` is the authoritative source of truth (`./docs/hardware_inventory.csv` for hardware, `./docs/Retrospective.csv` for lessons learned). Never provide implementation steps for a new Feature until the prior item's DoD is confirmed `Done`.
+10. **Explicit Over Implicit Declarations (Zen of Python):** Prefer explicit configuration over implicit upstream Helm chart, Kustomize base, operator, or SDK defaults. Explicitly declare pod/container `securityContext`, local non-cloud region/domain identifiers (e.g., `region: homelab-local`), authentication flags, namespaces, and resource requests/limits rather than inheriting opaque upstream defaults.

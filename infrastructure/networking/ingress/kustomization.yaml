@@ -5,3 +5,4 @@ resources:
   - argocd-ingress.yaml
   - longhorn-ingress.yaml
   - argo-workflows-ingress.yaml
+  - seaweedfs-s3-ingress.yaml

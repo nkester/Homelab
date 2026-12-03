@@ -27,22 +27,23 @@ Documentation and configurations are organized by functional layers to isolate f
 
 ### Layer II: Logical Network & Provisioning
 *Focus: Immutable OS (Talos), CNI (Cilium), and IP Address Management (IPAM).*
-- **[Talos MachineConfigs](../../infrastructure/bootstrap/README.md)**: Node-level configurations and API-driven OS management.
-- **[Networking & VIP Strategy](../../infrastructure/networking/README.md)**: Talos Native VIP (API Server) and Cilium eBPF LB-IPAM / L2 Announcements.
+- **[Talos MachineConfigs](../infrastructure/bootstrap/README.md)**: Node-level configurations and API-driven OS management.
+- **[Networking & VIP Strategy](../infrastructure/networking/README.md)**: Talos Native VIP (API Server) and Cilium eBPF LB-IPAM / L2 Announcements.
 - **[ADR-0001: Subnet Pivot](./adr/0001-subnet-pivot.md)**: Documentation of the shift to the 192.168.1.x neighborhood.
 
 ### Layer III: Management Plane
 *Focus: GitOps synchronization, persistent storage, and cluster-wide services.*
-- **[ArgoCD Control Plane](../../argocd/README.md)**: The source of truth for all application deployments.
-- **[Longhorn Distributed Storage](../../infrastructure/storage/README.md)**: Block storage orchestration and volume replication policies.
+- **[ArgoCD Control Plane](../argocd/README.md)**: The source of truth for all application deployments.
+- **[Longhorn Distributed Storage](../infrastructure/storage/README.md)**: Block storage orchestration and volume replication policies.
+- **[Object Storage Foundation (SeaweedFS S3)](./architecture/07-object-storage-foundation.md)**: Modular FOSS S3 object storage (`Apache-2.0`), multi-identity ESO IAM, and `https://s3.lab.nkester.com` SigV4 routing.
 - **[External Secrets Management](./architecture/06-external-secrets-integration.md)**: Integration with GitLab CI/CD Variables via External Secrets Operator.
 - **[Serverless Execution (Knative)](./architecture/08-serverless-execution.md)**: Scale-to-zero FaaS control plane, Kourier gateway, and Argo Workflows triggers.
 - **[Ingress, TLS & Cloud DNS Edge](./architecture/09-ingress-and-tls.md)**: Automated Let's Encrypt wildcard TLS (`*.lab.nkester.com`) via GCP Cloud DNS subzone delegation and North-South HTTPS routing.
 
 ### Layer IV: Workload Layer
 *Focus: Analytic applications and data persistence.*
-- **[CloudNativePG (PostgreSQL)](../../apps/database/README.md)**: High-availability database clusters for backend data.
-- **[ORSA Analytics Suite](../../apps/analytics/README.md)**: VSCode Server, RStudio, and KubeFlow orchestration.
+- **[CloudNativePG (PostgreSQL)](../apps/database/README.md)**: High-availability database clusters for backend data.
+- **[ORSA Analytics Suite](../apps/analytics/README.md)**: VSCode Server, RStudio, and KubeFlow orchestration.
 
 ## 4. Engineering Governance & Operations
 - **[Cluster Access Runbook](./runbooks/cluster-access.md)**: Centralized UI/API port-forwards, token extraction, and read-only health checks.

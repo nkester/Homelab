@@ -8,10 +8,71 @@ resources:
   - gitlab-runner-rbac.yaml
   - dag-workflow-template.yaml
   - knative-trigger-workflow-template.yaml
+  - argo-s3-external-secret.yaml
 
-images:
-  - name: minio/minio
-    newName: pgsty/minio
-    newTag: RELEASE.2026-08-04T00-00-00Z
-
-
+patches:
+  # Enforce strict Bearer token auth on argo-server (strip insecure --auth-mode server)
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: argo-server
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value:
+          - server
+          - --namespaced
+          - --auth-mode=client
+  # Strip bundled sandbox MinIO, httpbin, and hardcoded demo secrets from quick-start-minimal.yaml
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: minio
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: minio
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: my-minio-cred
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: httpbin
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: httpbin
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: my-httpbin-cred
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: argo-server-sso
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: argo-workflows-webhook-clients
+  # Re-route both artifact ConfigMaps to SeaweedFS S3 (single-document patches for Kustomize v5+)
+  - path: artifact-repositories-patch.yaml
+  - path: workflow-controller-configmap-patch.yaml

@@ -1,28 +1,32 @@
+# Sync Wave 1: Creates namespace `seaweedfs` and hydrates `seaweedfs-s3-secret` via ESO
+# before the SeaweedFS Helm release starts in Sync Wave 2.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: minio-tenant
+  name: seaweedfs-config
+  namespace: argocd
   labels:
     app.kubernetes.io/part-of: homelab
     platform.homelab/layer: storage
-    platform.homelab/category: tenant
-  namespace: argocd
+    platform.homelab/category: config
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
   finalizers:
     - resources-finalizer.argocd.argoproj.io
-  annotations:
-    argocd.argoproj.io/sync-wave: "2"
 spec:
   project: default
   source:
     repoURL: 'https://github.com/nkester/homelab.git'
     targetRevision: argocd-deploy
-    path: infrastructure/storage/minio
+    path: infrastructure/storage/seaweedfs
   destination:
     server: 'https://kubernetes.default.svc'
-    namespace: minio-tenant
+    namespace: seaweedfs
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - ServerSideApply=true

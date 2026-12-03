@@ -1,6 +1,6 @@
 # ADR-0008: Object Storage Foundation (MinIO Operator & Tenant)
 
-* **Status:** Accepted
+* **Status:** Superseded by [ADR-0013](./0013-seaweedfs-s3-architecture.md) *(see [ADR-0011](./0011-minio-foss-deprecation-and-s3-migration-strategy.md))*
 * **Date:** 2026-08-18
 * **Author:** Neil Kester
 

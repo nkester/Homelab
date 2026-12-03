@@ -1,7 +1,7 @@
 # Distributed Storage Subsystem (`/infrastructure/storage`)
 
 ## Overview
-This directory contains the declarative Kubernetes manifests for the cluster's distributed block storage layer (**Longhorn**) and object storage layer (**MinIO**, migrating to a FOSS S3 backend in Feature 4.3).
+This directory contains the declarative Kubernetes manifests for the cluster's distributed block storage layer (**Longhorn**) and FOSS S3 object storage layer (**SeaweedFS**, [ADR-0013](/docs/adr/0013-seaweedfs-s3-architecture.md)).
 
 Longhorn provides resilient, replicated, persistent block storage across all three bare-metal Talos Linux desktop nodes (`controlplane-1` `10.10.10.51`, `worker-1` `10.10.10.52`, `worker-2` `10.10.10.53`).
 
@@ -23,18 +23,21 @@ infrastructure/storage/
 │       ├── controlplane-1.yaml        # Isolates /var/lib/longhorn (etcd SSD); enables /var/mnt/longhorn-extra
 │       ├── worker-1.yaml              # Enables /var/lib/longhorn + /var/mnt/longhorn-extra
 │       └── worker-2.yaml              # Enables /var/lib/longhorn
-└── minio/
-    ├── README.md                      # MinIO object storage subsystem documentation (migrating in Feature 4.3)
-    ├── tenant-secret.yaml             # ExternalSecret syncing MinIO root credentials from GitLab
-    └── tenant.yaml                    # MinIO Tenant CR defining S3 pool size, volumes, and service exposure
+└── seaweedfs/
+    ├── README.md                      # SeaweedFS S3 subsystem documentation (ADR-0013)
+    ├── kustomization.yaml             # Sync Wave 1 Kustomize bundle for SeaweedFS config
+    └── s3-external-secret.yaml        # ExternalSecret hydrating multi-identity seaweedfs_s3_config from GitLab
 ```
 
 ## GitOps Deployment Path
-Longhorn is deployed automatically via ArgoCD through the root App-of-Apps controller:  
+Storage components are reconciled automatically via ArgoCD through the root App-of-Apps controller:  
 - **Longhorn Operator (Helm):** [`/argocd/apps/longhorn.yaml`](/argocd/apps/longhorn.yaml) — Sync Wave `1`
 - **Longhorn Node Disk Config:** [`/argocd/apps/longhorn-config.yaml`](/argocd/apps/longhorn-config.yaml) — Sync Wave `2`
+- **SeaweedFS ESO Config:** [`/argocd/apps/seaweedfs-config.yaml`](/argocd/apps/seaweedfs-config.yaml) — Sync Wave `1`
+- **SeaweedFS S3 Engine (Helm):** [`/argocd/apps/seaweedfs.yaml`](/argocd/apps/seaweedfs.yaml) — Sync Wave `2`
 
 ## Documentation References
 For detailed architectural blueprints, failure domain calculations, and operational runbooks, refer to:  
-- Architecture Blueprint: [`/docs/architecture/05-distributed-storage.md`](/docs/architecture/05-distributed-storage.md)
-- UI Access Runbook: [`/docs/runbooks/cluster-access.md`](/docs/runbooks/cluster-access.md)
+- Block Storage Blueprint: [`/docs/architecture/05-distributed-storage.md`](/docs/architecture/05-distributed-storage.md)
+- Object Storage Blueprint: [`/docs/architecture/07-object-storage-foundation.md`](/docs/architecture/07-object-storage-foundation.md)
+- UI & Endpoint Access Runbook: [`/docs/runbooks/cluster-access.md`](/docs/runbooks/cluster-access.md)
