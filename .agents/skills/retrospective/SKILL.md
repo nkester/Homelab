@@ -9,9 +9,9 @@ Objective: Formally conclude the feature lifecycle, eliminate documentation drif
 
 ## Execution Steps
 
-### 1. GitOps State Verification & Carbon-Pinned Security Screening
+### 1. GitOps State Verification & Carbon/Opus-Pinned Security Screening
 - Verify with the user that all configurations have been committed to the GitLab repository and successfully synchronized via ArgoCD. Confirm no manual/imperative state remains on the cluster.
-- **Mandatory Closeout Security Gate (`/security-screening` — Pinned to Carbon):** Read and execute `.agents/skills/security-screening/SKILL.md` (either directly in-place if the active session is on **Gemini 4 Carbon**, or via a Carbon-pinned read-only `swarm` auditor if running on Neon/Hydrogen). Any `CRITICAL` or `HIGH` security finding blocks feature closeout until declaratively remediated.
+- **Mandatory Closeout Security Gate (`/security-screening` — Pinned to Carbon or Opus):** Read and execute `.agents/skills/security-screening/SKILL.md` (either directly in-place if the active session is on **Gemini 4 Carbon** or **Claude Opus**, or via a Carbon-pinned read-only `swarm` auditor if running on Neon/Hydrogen/Sonnet). Any `CRITICAL` or `HIGH` security finding blocks feature closeout until declaratively remediated.
 
 ### 2. Documentation & Architectural Parity Audit
 Perform a systematic audit of all historical architecture artifacts and documentation to eliminate technical debt and drift resulting from the completed sprint:
@@ -19,6 +19,7 @@ Perform a systematic audit of all historical architecture artifacts and document
 - **Architecture Blueprints (`docs/architecture/`):** Verify that logical blueprints, Mermaid diagrams, and component tier definitions in `/docs/architecture/` remain strictly aligned with the live datapath and deployment topology.
 - **Living System Manual & Schemas:** Reconcile IP allocations, hardware maps, and port assignments in `/docs/README.md` and relevant `/infrastructure/*/README.md` files.
 - **Cluster Access Runbook (`docs/runbooks/cluster-access.md`):** Record all verified UI/API access endpoints, Ingress routes, and port-forward commands introduced or modified during the feature.
+- **Epic Engineering Log (`docs/logs/epic-<N>.md`):** Verify that both the completing feature and all preceding features in the active Epic have complete chronological engineering summaries recorded in `docs/logs/epic-<N>.md`.
 - **Roadmap Closure Check (`docs/HomeLab_Project_Roadmap.csv`):** Confirm the completed feature is ready to be marked `Done` and that any deferred technical debt discovered during execution is explicitly logged as a future Feature or Epic. When confirmed, mark the feature as `Done` on both the `docs/HomeLab_Project_Roadmap.csv` and the `/README.md` file.
 - **Dedicated Documentation Commit:** Draft, review, and commit all required documentation updates under a clean, dedicated `docs: (<scope>) <summary>` Git commit before recording retrospective metrics.
 
