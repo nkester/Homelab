@@ -25,3 +25,22 @@ Hardening, expansion, and lifecycle governance of shared cluster infrastructure 
   * **DoD #1 (All Disks Active):** Verified `longhorn` and `longhorn-config` both `Synced`/`Healthy`, all 3 Longhorn nodes `READY=True`, all 5 physical disks `Ready=True` (with `controlplane-1` OS/etcd SSD `allowScheduling=false`), and visual confirmation of `longhorn-extra` on `controlplane-1` and `worker-1` in the Longhorn UI (`http://localhost:8081`).
   * **DoD #2 (Cross-Node Replication):** Deployed a temporary GitOps validation workload (`argocd/apps/longhorn-validation.yaml` -> `2Gi` RWO PVC `longhorn-replication-test` / `pvc-b0d3e379-458c-45f9-ac1b-d31e186e2f7a`). Verified `STATE=attached`, `ROBUSTNESS=healthy`, `REPLICAS=2` synchronously running across **two distinct physical nodes** (`worker-1` and `controlplane-1`, both utilizing `/var/mnt/longhorn-extra`), and verified SHA-256 payload persistence (`/data/replication-verify.txt: OK`).
   * Declaratively removed `argocd/apps/longhorn-validation.yaml` and `infrastructure/storage/longhorn-validation/` in Phase 4 to prune temporary test resources via GitOps.
+
+---
+
+## Feature 4.3: FOSS S3 Object Storage Migration (SeaweedFS)
+
+### Key Technical Decisions & Milestones
+
+* **SeaweedFS Modular Deployment (`4.56.0`, Apache-2.0 — DoD #1):**
+  * Replaced deprecated MinIO ([ADR-0011](../adr/0011-minio-foss-deprecation-and-s3-migration-strategy.md)) with official SeaweedFS native ArgoCD Helm (`argocd/apps/seaweedfs.yaml`, Sync Wave `2`) decoupled from ESO secret hydration (`argocd/apps/seaweedfs-config.yaml`, Sync Wave `1`).
+  * Configured modular topology (`1 master` `2Gi`, `2 volume` `50Gi` with cross-node `podAntiAffinity` across `worker-1` and `controlplane-1`, `1 filer` `5Gi` LevelDB2, and `1` standalone `s3` gateway on `:8333`) with `replicationPlacement: "000"` so Longhorn (`numberOfReplicas: 2`) remains the sole replication layer without double-replication HDD write amplification.
+  * Hydrated multi-identity `seaweedfs_s3_config` IAM via ESO (`admin` global + `argo-workflows` bucket-scoped to `argo-artifacts`), standardized on `region: homelab-local`, and exposed *only* the SigV4-authenticated S3 API at `https://s3.lab.nkester.com` (`403` on unauthenticated `GET /`) while isolating unauthenticated Master (`:9333`) and Filer (`:8888`) UIs to `ClusterIP`.
+* **Declarative `rclone` Migration & Verification (DoD #2):**
+  * Executed temporary Sync Wave `3` `s3-migration` `Job` (`rclone/rclone:1.76.0`, `runAsNonRoot: true`, `readOnlyRootFilesystem: true`, `RCLONE_CONFIG=/dev/null`) against `http://minio.minio-tenant.svc.cluster.local:80` → `http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333`, confirming `0` unmigrated MinIO buckets and all 3 baseline buckets (`argo-artifacts`, `test-bucket`, `velero-backups`) verified on SeaweedFS (`MIGRATION_COMPLETE_OK`), then pruned via Git deletion.
+* **`argo-workflows` Hidden MinIO Purge & S3 Roundtrip Proof (DoD #3):**
+  * Stripped bundled sandbox `Deployment/minio`, `Service/minio`, and plaintext `Secret/my-minio-cred` from `quick-start-minimal.yaml` via Kustomize `$patch: delete` overlays, hydrated `argo-workflows-s3-creds` via ESO, and strategic-merge patched both `ConfigMap/artifact-repositories` and `ConfigMap/workflow-controller-configmap` to `seaweedfs-s3.seaweedfs.svc.cluster.local:8333` (`bucket: argo-artifacts`, `region: homelab-local`).
+  * Verified end-to-end 2-step DAG artifact upload/download (`s3-seaweedfs-roundtrip-test`: `Succeeded`, `payload.txt: OK`, `S3_ARTIFACT_ROUNDTRIP_OK`) before pruning `s3-workflow-validation`.
+* **Clean MinIO Decommissioning & ADR-0013 (DoD #4):**
+  * Sequentially decommissioned `minio-tenant` (releasing `4 x 50Gi` Longhorn volumes to `detached` for verified UI reclamation) followed by `minio-operator`, confirming zero MinIO ArgoCD apps and zero active MinIO container images cluster-wide.
+  * Authored [ADR-0013](../adr/0013-seaweedfs-s3-architecture.md) (superseding ADR-0008 and fulfilling ADR-0011) and re-baselined `07-object-storage-foundation.md`, `09-ingress-and-tls.md`, `cluster-access.md`, and storage/ArgoCD READMEs.

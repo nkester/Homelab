@@ -327,4 +327,4 @@ kubectl get volumes.longhorn.io -n longhorn-system -o custom-columns=NAME:.metad
 * **Decision 1 (FOSS S3 Engine & Topology):** **Locked — Option A** (SeaweedFS `Apache-2.0` Modular Native Helm over 2-Replica Longhorn RWO PVCs, `replication: "000"`, ESO multi-identity `s3.json`).
 * **Decision 2 (Argo Workflows Hidden MinIO Purge):** **Locked — Option B** (Retain `quick-start-minimal.yaml` until Feature 4.4; remove `pgsty/minio` image rewrite; strip `Deployment/minio`, `Service/minio`, and `Secret/my-minio-cred` via Kustomize `$patch: delete`; strategic-merge patch `ConfigMap/artifact-repositories` to `seaweedfs-s3:8333` via ESO `argo-workflows-s3-creds`).
 * **Decision 3 (S3 Network Exposure):** **Locked — Option B** (Expose SigV4-authenticated S3 API at `https://s3.lab.nkester.com` via `ingress-routes` with streaming proxy annotations; keep unauthenticated Master `:9333` & Filer `:8888` UIs strictly `ClusterIP`-only).
-* **Status:** **Gate Check Approved — Ready for Handoff to `Builder` (Gemini 4 Neon).**
+* **Status:** **Phases 1–5 Complete — Ready for Feature 4.3 Closeout (`/security-screening` & `/retrospective`).**
