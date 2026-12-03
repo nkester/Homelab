@@ -85,7 +85,7 @@ Feature,4.3,FOSS S3 Object Storage Migration (SeaweedFS / Garage),Transition fro
  4. MinIO operator and tenant cleanly decommissioned."
 Feature,4.4,Platform Lifecycle & Version Debt Remediation,"Execute a planned, declarative lifecycle upgrade across Plane 1 (Talos OS & Kubernetes via OpenTofu) and Plane 2/3 operators (Knative Operator/Serving, Cilium, ArgoCD), migrate retired ingress-nginx to Cilium Gateway API, deploy a LAN-only service discovery portal at https://lab.nkester.com, and prune lingering Epic 3 test/CI scaffolding prior to Epic 5 observability and Zero-Trust hardening.",To Do,"1. All 3 Talos nodes upgraded declaratively via OpenTofu with zero cluster quorum loss.
  2. Knative Operator & Serving upgraded to a Kubernetes-supported release with zero v1 Endpoints deprecation warnings.
- 3. Pinned core Helm charts (Cilium, ArgoCD, ESO) audited and updated via GitOps.
+ 3. Pinned core Helm charts (Cilium, ArgoCD, ESO) audited and updated via GitOps, including explicit SeaweedFS pod/container securityContext hardening and argo-workflows migration off quick-start-minimal.yaml.
  4. Retired ingress-nginx migrated to Cilium Gateway API (HTTPRoute + wildcard TLS) and cleanly decommissioned (ADR-0012).
  5. End-to-end smoke tests (Longhorn, S3, HTTPS Gateway, Argo Workflows -> Knative scale-to-zero) pass post-upgrade.
  6. Legacy Epic 3 demo/test artifacts (.gitlab-ci.yml dummy dag-workflow auto-trigger, orphaned test-dag-workflow.yaml, and permanent knative-test-service) refactored or pruned with workflow ttlStrategy GC enforced.
@@ -96,8 +96,8 @@ Epic,5,Observability & Security Posture,"Implementing monitoring, alerting, hard
  4. Internal PKI CA issuing certificates and distributing trust bundles"
 Feature,5.1,LGTM Stack Deployment,"Loki, Grafana, Tempo, Mimir for full-stack observability.",To Do,"1. Prometheus scraping all targets
  2. Grafana dashboards displaying cluster health"
-Feature,5.2,Network Policies,Hardening pod-to-pod communication. Implement default-deny CiliumNetworkPolicies across all namespaces.,To Do,"1. Default-deny policies active
- 2. Namespace isolation verified via probe"
+Feature,5.2,Network Policies,"Hardening pod-to-pod communication. Implement default-deny CiliumNetworkPolicies across all namespaces (including isolating SeaweedFS Master/Filer/Volume internal ports from cross-namespace pods).",To Do,"1. Default-deny policies active
+ 2. Namespace isolation verified via probe (including SeaweedFS internal ports isolated to namespace seaweedfs)"
 Feature,5.3,Velero Disaster Recovery,Automated backups of cluster state and volumes. Configure automated backups to off-site S3/NAS.,To Do,"1. S3/Minio backup target reachable
  2. Successful restore of a test namespace"
 Feature,5.4,Internal PKI & Trust Distribution (cert-manager Private CA & trust-manager),Establish an internal Root/Intermediate Private CA hierarchy via cert-manager and automate public CA bundle projection across namespaces via trust-manager for database and service TLS.,To Do,"1. Internal Root/Intermediate CA ClusterIssuer active in cert-manager

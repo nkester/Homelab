@@ -9,6 +9,7 @@ Centralized reference for accessing management UIs over automated Let's Encrypt 
 | **ArgoCD UI & API** | `https://argocd.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `argocd/argocd-server:80` | `admin` + Secret password |
 | **Argo Workflows UI & API** | `https://workflows.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `argo-workflows/argo-server:2746` | `Bearer` SA Token |
 | **Longhorn Storage UI** | `https://longhorn.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `longhorn-system/longhorn-frontend:80` | Enclave Network Isolation |
+| **SeaweedFS S3 API** | `https://s3.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `seaweedfs/seaweedfs-s3:8333` | AWS SigV4 (`region: homelab-local`) |
 | **Knative Serverless (`fn`)** | `http://<svc>-<ns>.fn.lab.nkester.com` *(e.g. `http://helloworld-go-default.fn.lab.nkester.com`)* | `10.10.10.17` | HTTP *(TLS in Feature 4.4)* | `knative-serving/kourier:80` | Workload-specific |
 | **Kubernetes API Server** | `https://10.10.10.10:6443` | `10.10.10.10` | HTTPS (Talos Cluster PKI) | Control Plane (`controlplane-1`) | Client Cert (`kubeconfig`) |
 
@@ -103,19 +104,30 @@ kubectl get ksvc,revision -A
 
 ---
 
-## 5. MinIO Object Storage Console (Interim — Migrating in Feature 4.3)
+## 5. SeaweedFS FOSS S3 Object Storage (ADR-0013)
 
-* **Namespace:** `minio-tenant` | **S3 API:** `9000/TCP` | **Console UI:** `9001/TCP`
-* **Local URL:** `http://localhost:9001`
+* **External HTTPS S3 API:** `https://s3.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`; AWS SigV4 required; `region: homelab-local`)*
+* **In-Cluster S3 API:** `http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333`
+* **Namespace:** `seaweedfs` | **Provisioned Buckets:** `test-bucket`, `velero-backups`, `argo-artifacts`
+* **Admin UIs (`ClusterIP`-Only — No Native Auth):** Master (`:9333`) and Filer (`:8888`) are intentionally isolated from North-South Ingress.
 
-Start port-forward to Console UI:
+Verify SigV4 authentication gate on external HTTPS S3 endpoint (unauthenticated `GET /` must return `403`):
 ```bash
-kubectl -n minio-tenant port-forward svc/minio-console 9001:9090
+curl -s -o /dev/null -w "%{http_code}\n" https://s3.lab.nkester.com/
 ```
 
-Inspect active MinIO services:
+Port-forward SeaweedFS Master UI (`http://localhost:9333`) or Filer UI (`http://localhost:8888`) for local admin inspection:
 ```bash
-kubectl get svc -n minio-tenant
+kubectl -n seaweedfs port-forward svc/seaweedfs-master 9333:9333
+```
+
+```bash
+kubectl -n seaweedfs port-forward svc/seaweedfs-filer 8888:8888
+```
+
+Inspect active SeaweedFS pods, PVCs, and services:
+```bash
+kubectl get pods,pvc,svc -n seaweedfs -o wide
 ```
 
 ---

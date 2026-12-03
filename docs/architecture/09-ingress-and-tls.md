@@ -22,7 +22,7 @@ flowchart TD
         ESO["External Secrets Operator<br/>(decodingStrategy: Base64)"]
         CM["cert-manager v1.21.3<br/>(ClusterIssuer + Certificate)"]
         NGINX["NGINX Ingress Controller<br/>Cilium L2 VIP: 10.10.10.18:443<br/>default-ssl-certificate: *.lab.nkester.com"]
-        UIs["Platform Services<br/>argocd-server:80 | longhorn-frontend:80 | argo-server:2746"]
+        UIs["Platform Services<br/>argocd-server:80 | longhorn-frontend:80 | argo-server:2746 | seaweedfs-s3:8333"]
     end
 
     Client["Workstation / Mobile (VLAN 1 Wi-Fi / VLAN 10)<br/>DNS Resolves *.lab.nkester.com -> 10.10.10.18"]
@@ -37,7 +37,7 @@ flowchart TD
 ```
 
 * **Service Types:** Operator (`cert-manager` `v1.21.3`), LoadBalancer Ingress Controller (`ingress-nginx` `4.10.1` — interim pending Feature 4.4 Cilium Gateway API migration per [ADR-0012](../adr/0012-ingress-tls-and-nginx-retirement.md)).
-* **Namespaces:** `cert-manager`, `ingress-nginx` (plus `Ingress` objects in `argocd`, `longhorn-system`, and `argo-workflows`).
+* **Namespaces:** `cert-manager`, `ingress-nginx` (plus `Ingress` objects in `argocd`, `longhorn-system`, `argo-workflows`, and `seaweedfs`).
 * **Communication Pattern:** Outbound-only HTTPS/DNS control plane for ACME DNS-01 issuance; strictly private RFC 1918 North-South HTTPS data plane (`10.10.10.18:443`) accessible from VLAN 10 Ethernet and VLAN 1 Wi-Fi across the ER605 gateway.
 
 ---
@@ -48,7 +48,7 @@ flowchart TD
   * `infrastructure/cloud-gcp/` — OpenTofu module (`homelab-cloud-gcp` GitLab HTTP state) managing GCP APIs, `lab-nkester-com` Cloud DNS Managed Zone, wildcard `*.lab.nkester.com. -> 10.10.10.18` `A` record, custom `certManagerDnsZoneLister` role, and zone-scoped `roles/dns.admin` binding.
   * `argocd/apps/cert-manager.yaml` (Sync Wave `1`) — Native Helm release (`charts.jetstack.io/cert-manager` `v1.21.3`, `crds.enabled: true`, `dns01RecursiveNameservers: "1.1.1.1:53,8.8.8.8:53"`, `ServerSideApply=true`, `ServerSideDiff=true`).
   * `infrastructure/networking/cert-manager/` & `argocd/apps/cert-manager-config.yaml` (Sync Wave `2`) — ESO `ExternalSecret`, `letsencrypt-staging` / `letsencrypt-prod` `ClusterIssuer`s, and `Certificate/lab-nkester-com-wildcard`.
-  * `infrastructure/networking/ingress/` & `argocd/apps/ingress-routes.yaml` (Sync Wave `3`) — Production `Ingress` manifests (`argocd.lab.nkester.com`, `longhorn.lab.nkester.com`, `workflows.lab.nkester.com`).
+  * `infrastructure/networking/ingress/` & `argocd/apps/ingress-routes.yaml` (Sync Wave `3`) — Production `Ingress` manifests (`argocd.lab.nkester.com`, `longhorn.lab.nkester.com`, `workflows.lab.nkester.com`, `s3.lab.nkester.com`).
 * **Cross-Namespace Wildcard Sharing:** `argocd/apps/ingress-nginx.yaml` sets `controller.extraArgs.default-ssl-certificate: "ingress-nginx/lab-nkester-com-wildcard-tls"`, allowing `Ingress` resources in any namespace to omit `tls.secretName` and inherit the wildcard certificate automatically.
 
 ---

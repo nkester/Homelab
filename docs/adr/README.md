@@ -17,8 +17,9 @@ Scope: Historical records of pivot points.
 | [ADR-0005](./0005-in-cluster-gitlab-runner.md) | In-Cluster GitLab Runner for Private Enclave Orchestration | Accepted | 2026-08-11 |
 | [ADR-0006](./0006-exclude-cilium-identities-from-argocd-pruning.md) | Exclude Cilium eBPF Identities from ArgoCD Resource Pruning | Accepted | 2026-08-13 |
 | [ADR-0007](./0007-external-secrets-provider.md) | External Secrets Provider (GitLab CI/CD Variables) | Accepted | 2026-08-17 |
-| [ADR-0008](./0008-object-storage-minio.md) | Object Storage Foundation (MinIO Operator & Tenant) | Accepted | 2026-08-18 |
+| [ADR-0008](./0008-object-storage-minio.md) | Object Storage Foundation (MinIO Operator & Tenant) | Superseded by ADR-0013 | 2026-08-18 |
 | [ADR-0009](./0009-serverless-knative-ingress.md) | Serverless Execution & Ingress Strategy (Knative + Kourier vs NGINX) | Accepted (Amended by ADR-0012) | 2026-08-25 |
 | [ADR-0010](./0010-plane-1-remote-state-and-hardware-consolidation.md) | Plane 1 Remote State and Hardware Consolidation | Accepted | 2026-11-15 |
-| [ADR-0011](./0011-minio-foss-deprecation-and-s3-migration-strategy.md) | MinIO FOSS Deprecation and Strategic S3 Migration Path | Accepted | 2026-11-15 |
+| [ADR-0011](./0011-minio-foss-deprecation-and-s3-migration-strategy.md) | MinIO FOSS Deprecation and Strategic S3 Migration Path | Accepted (Fulfilled by ADR-0013) | 2026-11-15 |
 | [ADR-0012](./0012-ingress-tls-and-nginx-retirement.md) | Hybrid Cloud DNS-01 Wildcard TLS Strategy & Ingress NGINX Retirement Plan | Accepted | 2026-11-29 |
+| [ADR-0013](./0013-seaweedfs-s3-architecture.md) | SeaweedFS Modular FOSS S3 Object Storage Architecture | Accepted | 2026-12-03 |

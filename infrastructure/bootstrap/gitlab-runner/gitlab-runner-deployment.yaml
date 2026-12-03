@@ -5,9 +5,10 @@ metadata:
   namespace: gitlab-runner
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
   name: gitlab-runner-role
+  namespace: gitlab-runner
 rules:
   - apiGroups: [""]
     resources: ["pods", "pods/attach", "pods/exec", "pods/log", "pods/status", "services", "secrets", "configmaps", "events"]
@@ -20,16 +21,17 @@ rules:
     verbs: ["get", "list", "watch", "create", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
   name: gitlab-runner-binding
+  namespace: gitlab-runner
 subjects:
   - kind: ServiceAccount
     name: gitlab-runner
     namespace: gitlab-runner
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
+  kind: Role
   name: gitlab-runner-role
 ---
 apiVersion: v1
@@ -86,7 +88,14 @@ spec:
         - name: gitlab-runner
           image: gitlab/gitlab-runner:alpine-v16.11.0
           imagePullPolicy: Always
-          command: ["/bin/sh", "-c"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          command: ["/bin/sh", "-eu", "-c"]
           args:
             - |
               sed "s|\${RUNNER_TOKEN}|${RUNNER_TOKEN}|g" /config-template/config.toml > /etc/gitlab-runner/config.toml
