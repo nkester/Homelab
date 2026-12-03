@@ -28,6 +28,24 @@ Hardening, expansion, and lifecycle governance of shared cluster infrastructure 
 
 ---
 
+## Feature 4.2: Ingress & cert-manager
+
+### Key Technical Decisions & Milestones
+
+* **Hybrid Cloud DNS Subzone Delegation & Isolated OpenTofu State (`infrastructure/cloud-gcp/`):**
+  * Established Google Cloud Identity Free Organization (`nkester.com`), `Platform-Infrastructure` Folder, and dedicated project `nkester-homelab-platform` managed via isolated GitLab HTTP OpenTofu state (`homelab-cloud-gcp`, hard-pinned `STATE_NAME` in `init-state.sh`).
+  * Delegated *only* the `lab.nkester.com` subzone from Squarespace Domains (`NS` records) to Google Cloud DNS (`lab-nkester-com`), publishing wildcard `A` records (`*.lab.nkester.com -> 10.10.10.18` and `*.fn.lab.nkester.com -> 10.10.10.17`) for zero-config VLAN 1 Wi-Fi / VLAN 10 resolution with zero inbound WAN port forwarding.
+  * Provisioned least-privilege GCP Service Account `cert-manager-dns01` (custom `certManagerDnsZoneLister` + zone-scoped `roles/dns.admin`), syncing its Base64 JSON key via Masked GitLab CI/CD Variable `GCP_CLOUDDNS_SA_KEY` → ESO `ExternalSecret` (`decodingStrategy: Base64`).
+* **Automated Let's Encrypt Wildcard TLS (`cert-manager` `v1.21.3` — DoD #1):**
+  * Deployed `cert-manager` `v1.21.3` (official Kubernetes `1.33–1.36` support) via native ArgoCD Helm (`argocd/apps/cert-manager.yaml`, Sync Wave `1`, `crds.enabled: true`, `ServerSideApply=true`, `ServerSideDiff=true`).
+  * Configured `ClusterIssuer/letsencrypt-staging`, `ClusterIssuer/letsencrypt-prod` (`dns01.cloudDNS`), and wildcard `Certificate/lab-nkester-com-wildcard` (`*.lab.nkester.com`) into `ingress-nginx/lab-nkester-com-wildcard-tls` via `argocd/apps/cert-manager-config.yaml` (Sync Wave `2`), bound globally via `controller.extraArgs.default-ssl-certificate`.
+* **Production HTTPS Routing, Deterministic VIP Pinning & NGINX Retirement Plan (DoD #2):**
+  * Deterministically pinned Cilium L2 LoadBalancer VIPs (`10.10.10.17` for Knative Kourier and `10.10.10.18` for `ingress-nginx`) via `serviceSelector` pools in `infrastructure/networking/cilium-lb-ipam.yaml`.
+  * Validated end-to-end public Let's Encrypt TLS termination via temporary `ingress-validation` app (pruned via Git), then deployed production HTTPS routes (`argocd.lab.nkester.com`, `longhorn.lab.nkester.com`, `workflows.lab.nkester.com`) via `argocd/apps/ingress-routes.yaml` (Sync Wave `3`).
+  * Authored [ADR-0012](../adr/0012-ingress-tls-and-nginx-retirement.md) documenting the March 2026 `kubernetes/ingress-nginx` upstream retirement and scheduling migration to **Cilium Gateway API** in Feature 4.4, and added **Feature 5.4** (Internal PKI via `cert-manager` Private CA & `trust-manager`) to the roadmap.
+
+---
+
 ## Feature 4.3: FOSS S3 Object Storage Migration (SeaweedFS)
 
 ### Key Technical Decisions & Milestones
