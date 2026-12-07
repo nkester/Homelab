@@ -182,6 +182,10 @@ Legend:
 
       - Establish an internal cert-manager Private CA hierarchy and trust-manager bundle distribution.
 
+  🔲 Feature 5.5: Gateway Authentication & Identity Proxy
+
+      - Enforce Gateway API Basic-Auth / forward-auth on unauthenticated management UIs (Longhorn, Forecastle) via ESO-managed credentials.
+
 🔲 Epic 6+: Future Analytic Layers (Summary)  
 
   🔲 Data Layer: CloudNativePG for highly available Postgres.  
