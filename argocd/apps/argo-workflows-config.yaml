@@ -1,0 +1,32 @@
+# Sync Wave 1: Argo Workflows companion config (ESO S3 creds, least-privilege CI RBAC,
+# and WorkflowTemplates), decoupled from the Wave 0 native Helm chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows-config
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: ci-cd
+    platform.homelab/category: config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://github.com/nkester/homelab.git'
+    targetRevision: argocd-deploy
+    path: infrastructure/bootstrap/argo-workflows
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: argo-workflows
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
