@@ -1,3 +1,6 @@
+# Sync Wave 0: Official Argo Workflows (Apache-2.0) via native ArgoCD Helm (2.0.21 / v4.1.7).
+# Replaces legacy quick-start-minimal.yaml (v3.5.4) with explicit client-auth, SeaweedFS S3
+# artifact storage, and controller-wide ttlStrategy + podGC garbage collection.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -15,22 +18,65 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: 'https://github.com/nkester/homelab.git'
-    targetRevision: argocd-deploy
-    path: infrastructure/bootstrap/argo-workflows
+    repoURL: 'https://argoproj.github.io/argo-helm'
+    chart: argo-workflows
+    targetRevision: 2.0.21
+    helm:
+      releaseName: argo-workflows
+      values: |
+        crds:
+          install: true
+          keep: true
+        singleNamespace: true
+        useDefaultArtifactRepo: true
+        artifactRepository:
+          archiveLogs: true
+          s3:
+            bucket: argo-artifacts
+            endpoint: seaweedfs-s3.seaweedfs.svc.cluster.local:8333
+            region: homelab-local
+            insecure: true
+            accessKeySecret:
+              name: argo-workflows-s3-creds
+              key: accesskey
+            secretKeySecret:
+              name: argo-workflows-s3-creds
+              key: secretkey
+        controller:
+          workflowNamespaces:
+            - argo-workflows
+          workflowDefaults:
+            spec:
+              ttlStrategy:
+                secondsAfterSuccess: 3600
+                secondsAfterFailure: 86400
+              podGC:
+                strategy: OnWorkflowSuccess
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+        server:
+          enabled: true
+          # Plain HTTP behind Gateway TLS 1.3 termination (encrypted E-W by Cilium WireGuard)
+          secure: false
+          authModes:
+            - client
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: argo-workflows
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      jsonPointers:
-        - /status/terminatingReplicas
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-
-
+      - ServerSideApply=true

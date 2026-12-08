@@ -6,8 +6,8 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-    # argo-server (v3.5.4 quick-start-minimal) listens with self-signed TLS on 2746/TCP
-    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+    # argo-workflows Helm (2.0.21) serves plain HTTP on 2746/TCP behind TLS termination
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
 spec:
   ingressClassName: nginx
   # Served by ingress-nginx default-ssl-certificate (lab-nkester-com-wildcard-tls)
@@ -22,6 +22,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: argo-server
+                name: argo-workflows-server
                 port:
                   number: 2746
