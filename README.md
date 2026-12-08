@@ -156,11 +156,11 @@ Legend:
 
       - Implement automated SSL/TLS and HTTP routing.
 
-  🔵 Feature 4.3: FOSS S3 Object Storage Migration (SeaweedFS / Garage)
+  ✅ Feature 4.3: FOSS S3 Object Storage Migration (SeaweedFS / Garage)
 
       - Transition cluster object storage from deprecated MinIO to an unencumbered FOSS S3 backend.
 
-  🔲 Feature 4.4: Platform Lifecycle & Version Debt Remediation
+  🔵 Feature 4.4: Platform Lifecycle & Version Debt Remediation
 
       - Execute planned declarative upgrades across Talos OS, Knative Operator/Serving, and core Helm charts, migrate retired ingress-nginx to Cilium Gateway API, and deploy a LAN service portal prior to Epic 5.
 
@@ -181,6 +181,10 @@ Legend:
   🔲 Feature 5.4: Internal PKI & Trust Distribution
 
       - Establish an internal cert-manager Private CA hierarchy and trust-manager bundle distribution.
+
+  🔲 Feature 5.5: Gateway Authentication & Identity Proxy
+
+      - Enforce Gateway API Basic-Auth / forward-auth on unauthenticated management UIs (Longhorn, Forecastle) via ESO-managed credentials.
 
 🔲 Epic 6+: Future Analytic Layers (Summary)  
 

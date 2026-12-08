@@ -1,0 +1,7 @@
+# Sync Wave -1: Vendored Kubernetes Gateway API v1.6.1 Standard CRDs.
+# Must be Established before Cilium 1.20.5 enables gatewayAPI.enabled=true.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - standard-install.yaml

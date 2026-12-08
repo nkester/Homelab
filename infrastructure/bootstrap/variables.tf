@@ -5,9 +5,21 @@ variable "cluster_name" {
 }
 
 variable "talos_version" {
-  description = "Target Talos Linux version"
+  description = "Initial Talos Linux configuration contract version (keep pinned to cluster creation version so talos_machine_secrets is never replaced)"
   type        = string
   default     = "v1.13.7"
+}
+
+variable "talos_upgrade_version" {
+  description = "Target Talos Linux OS version for Sidero Image Factory schematics and declarative talos_machine rolling upgrades"
+  type        = string
+  default     = "v1.14.6"
+}
+
+variable "kubernetes_version" {
+  description = "Explicit Kubernetes version (Core Invariant #10 — prevents provider default jumps across Talos OS upgrades)"
+  type        = string
+  default     = "1.36.1"
 }
 
 variable "cluster_vip" {
@@ -35,7 +47,6 @@ variable "control_plane" {
     ip                   = string
     interface            = string
     install_disk         = string
-    installer_image      = string
     allow_scheduling     = bool
     mount_secondary_disk = bool
   })
@@ -47,7 +58,6 @@ variable "worker_nodes" {
     ip                   = string
     interface            = string
     install_disk         = string
-    installer_image      = string
     mount_secondary_disk = bool
   }))
   default = {}

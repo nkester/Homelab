@@ -1,22 +1,22 @@
 ---
 name: security-screening
-description: Execute a red-team cybersecurity, Zero-Trust, IAM/RBAC, and secret-leakage audit pinned specifically to Gemini 4 Carbon prior to closing out any feature.
+description: Execute a red-team cybersecurity, Zero-Trust, IAM/RBAC, and secret-leakage audit pinned specifically to Gemini 4 Carbon or Claude Opus prior to closing out any feature.
 ---
 
-# Feature Closeout Security Screening (Carbon-Pinned)
+# Feature Closeout Security Screening (Carbon / Opus-Pinned)
 
 Objective: Perform an independent, adversarial DevSecOps and cybersecurity review of all infrastructure, IAM, network, container, and documentation changes introduced during a feature before marking it `Done` or merging to protected branches (which mirror publicly to GitHub).
 
-## 0. Mandatory Gemini 4 Carbon Model Gate
+## 0. Mandatory Gemini 4 Carbon / Claude Opus Model Gate
 
-This skill MUST execute on **Gemini 4 Carbon**:
+This skill MUST execute on **Gemini 4 Carbon** or the **Claude Opus** family:
 1. **Check Active Model:** Inspect your active runtime model context:
-   - **If currently running on Gemini 4 Carbon (`Medium` or `High`):** Proceed directly in-place with Steps 1–6 below.
-   - **If currently running on Gemini 4 Neon, Hydrogen, or any other model:** Do **NOT** grade the feature on the current model. Instead, spawn a single read-only Swarm verifier worker pinned explicitly to Carbon:
+   - **If currently running on Gemini 4 Carbon (`Medium` or `High`) or Claude Opus (`Medium` or `High`):** Proceed directly in-place with Steps 1–6 below.
+   - **If currently running on Gemini 4 Neon, Hydrogen, Claude Sonnet, or any lighter model:** Do **NOT** grade the feature on the current model. Instead, spawn a single read-only Swarm verifier worker pinned explicitly to Carbon:
      ```json
      {"action": "add", "name": "carbon-sec-audit", "model": "gemini-4-carbon-medium", "workspace": "inherit", "brief": "Execute .agents/skills/security-screening/SKILL.md Steps 1-6 against the current feature branch diff and working tree (strictly read-only—modify zero files). Post the complete structured Severity Report to the board."}
      ```
-     Once `carbon-sec-audit` posts its report, call `swarm({"action": "kill", "name": "carbon-sec-audit"})` immediately so zero idle workers remain, and present its exact findings to the user. *(Alternatively, if swarm quota is constrained, halt and ask the user to switch the UI Model Selector to **Gemini 4 Carbon** and re-invoke `/security-screening`).*
+     Once `carbon-sec-audit` posts its report, call `swarm({"action": "kill", "name": "carbon-sec-audit"})` immediately so zero idle workers remain, and present its exact findings to the user. *(Alternatively, if swarm quota is constrained, halt and ask the user to switch the UI Model Selector to **Gemini 4 Carbon** or **Claude Opus** and re-invoke `/security-screening`).*
 
 ## Audit Scope (Read-Only)
 

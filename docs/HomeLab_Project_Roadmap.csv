@@ -79,11 +79,11 @@ Feature,4.1,Longhorn Distributed Storage,"Implementing persistent, replicated bl
  2. Volume replication verified across nodes"
 Feature,4.2,Ingress & cert-manager,Automated SSL/TLS and HTTP routing.,Done,"1. cert-manager issuing Let's Encrypt certificates
  2. Ingress controller routing external traffic"
-Feature,4.3,FOSS S3 Object Storage Migration (SeaweedFS / Garage),Transition from deprecated MinIO to an unencumbered FOSS S3 backend (SeaweedFS or Garage) to eliminate supply-chain debt (ADR-0011).,In-progress,"1. FOSS S3 backend deployed via ArgoCD.
+Feature,4.3,FOSS S3 Object Storage Migration (SeaweedFS / Garage),Transition from deprecated MinIO to an unencumbered FOSS S3 backend (SeaweedFS or Garage) to eliminate supply-chain debt (ADR-0011).,Done,"1. FOSS S3 backend deployed via ArgoCD.
  2. Data migration from MinIO completed.
  3. Dependent workloads (Argo Workflows/Velero) re-routed to new S3 endpoint.
  4. MinIO operator and tenant cleanly decommissioned."
-Feature,4.4,Platform Lifecycle & Version Debt Remediation,"Execute a planned, declarative lifecycle upgrade across Plane 1 (Talos OS & Kubernetes via OpenTofu) and Plane 2/3 operators (Knative Operator/Serving, Cilium, ArgoCD), migrate retired ingress-nginx to Cilium Gateway API, deploy a LAN-only service discovery portal at https://lab.nkester.com, and prune lingering Epic 3 test/CI scaffolding prior to Epic 5 observability and Zero-Trust hardening.",To Do,"1. All 3 Talos nodes upgraded declaratively via OpenTofu with zero cluster quorum loss.
+Feature,4.4,Platform Lifecycle & Version Debt Remediation,"Execute a planned, declarative lifecycle upgrade across Plane 1 (Talos OS & Kubernetes via OpenTofu) and Plane 2/3 operators (Knative Operator/Serving, Cilium, ArgoCD), migrate retired ingress-nginx to Cilium Gateway API, deploy a LAN-only service discovery portal at https://lab.nkester.com, and prune lingering Epic 3 test/CI scaffolding prior to Epic 5 observability and Zero-Trust hardening.",In-progress,"1. All 3 Talos nodes upgraded declaratively via OpenTofu with zero cluster quorum loss.
  2. Knative Operator & Serving upgraded to a Kubernetes-supported release with zero v1 Endpoints deprecation warnings.
  3. Pinned core Helm charts (Cilium, ArgoCD, ESO) audited and updated via GitOps, including explicit SeaweedFS pod/container securityContext hardening and argo-workflows migration off quick-start-minimal.yaml.
  4. Retired ingress-nginx migrated to Cilium Gateway API (HTTPRoute + wildcard TLS) and cleanly decommissioned (ADR-0012).
@@ -93,17 +93,21 @@ Feature,4.4,Platform Lifecycle & Version Debt Remediation,"Execute a planned, de
 Epic,5,Observability & Security Posture,"Implementing monitoring, alerting, hardening, and zero-trust policies.",To Do,"1. Metrics, logs, and traces visible in Grafana
  2. Security network policies enforced
  3. Scheduled backups verified
- 4. Internal PKI CA issuing certificates and distributing trust bundles"
+ 4. Internal PKI CA issuing certificates and distributing trust bundles
+ 5. Gateway authentication enforced on unauthenticated management UIs"
 Feature,5.1,LGTM Stack Deployment,"Loki, Grafana, Tempo, Mimir for full-stack observability.",To Do,"1. Prometheus scraping all targets
  2. Grafana dashboards displaying cluster health"
 Feature,5.2,Network Policies,"Hardening pod-to-pod communication. Implement default-deny CiliumNetworkPolicies across all namespaces (including isolating SeaweedFS Master/Filer/Volume internal ports from cross-namespace pods).",To Do,"1. Default-deny policies active
  2. Namespace isolation verified via probe (including SeaweedFS internal ports isolated to namespace seaweedfs)"
-Feature,5.3,Velero Disaster Recovery,Automated backups of cluster state and volumes. Configure automated backups to off-site S3/NAS.,To Do,"1. S3/Minio backup target reachable
+Feature,5.3,Velero Disaster Recovery,Automated backups of cluster state and volumes. Configure automated backups to off-site S3/NAS.,To Do,"1. SeaweedFS S3 / off-site GCS backup target reachable
  2. Successful restore of a test namespace"
 Feature,5.4,Internal PKI & Trust Distribution (cert-manager Private CA & trust-manager),Establish an internal Root/Intermediate Private CA hierarchy via cert-manager and automate public CA bundle projection across namespaces via trust-manager for database and service TLS.,To Do,"1. Internal Root/Intermediate CA ClusterIssuer active in cert-manager
  2. trust-manager distributing public CA trust bundles across target namespaces with CiliumNetworkPolicy webhook rules enforced
  3. Internal service/client TLS handshake verified via declarative validation workload
  4. Root CA private key Secret verified in Velero disaster recovery backup scope"
+Feature,5.5,Gateway Authentication & Identity Proxy (Cilium ExternalAuth),"Enforce North-South Gateway API authentication (Basic-Auth / OIDC forward-auth via ESO-backed credentials) in front of unauthenticated cluster UIs (Longhorn, Forecastle) and stage shared auth foundation for Epic 6 IDEs.",To Do,"1. FOSS forward-auth / Basic-Auth service deployed via ArgoCD with ESO-managed credentials (Zero-Token-in-Git)
+ 2. Cilium Gateway API ExternalAuth / auth filter enforced on Longhorn UI and Forecastle HTTPRoutes
+ 3. Unauthenticated HTTPS requests to protected routes return 401/302 challenge while authenticated sessions succeed"
 Epic,6,Data Layer & Analytics,The 'ORSA' workload layer.,To Do,"1. RStudio/VSCode accessible via ingress
  2. Postgres clusters healthy
  3. ML workflow foundations verified"
