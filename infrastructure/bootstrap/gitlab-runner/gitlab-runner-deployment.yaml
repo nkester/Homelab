@@ -4,6 +4,16 @@ metadata:
   name: gitlab-runner
   namespace: gitlab-runner
 ---
+# Zero-privilege ServiceAccount bound to spawned CI build pods (Row 4 remediation):
+# Prevents CI jobs from inheriting the runner manager's Role/gitlab-runner-role
+# or reading Secret/gitlab-runner-secret.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gitlab-runner-job
+  namespace: gitlab-runner
+automountServiceAccountToken: false
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -59,11 +69,11 @@ data:
       [runners.kubernetes]
         host = ""
         bearer_token_overwrite_allowed = false
-        image = "ruby:3.1"
+        image = "alpine:3.21"
         namespace = "gitlab-runner"
         privileged = false
         allow_privilege_escalation = false
-        service_account = "gitlab-runner"
+        service_account = "gitlab-runner-job"
         pull_policy = ["always", "if-not-present"]
 ---
 apiVersion: apps/v1
@@ -84,17 +94,33 @@ spec:
         app: gitlab-runner
     spec:
       serviceAccountName: gitlab-runner
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: gitlab-runner
-          image: gitlab/gitlab-runner:alpine-v16.11.0
+          image: gitlab/gitlab-runner:alpine-v18.11.4
           imagePullPolicy: Always
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 1000
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
             seccompProfile:
               type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
           command: ["/bin/sh", "-eu", "-c"]
           args:
             - |

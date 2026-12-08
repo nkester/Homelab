@@ -333,7 +333,7 @@ resource "helm_release" "cilium" {
   name             = "cilium"
   repository       = "https://helm.cilium.io"
   chart            = "cilium"
-  version          = "1.15.5"
+  version          = "1.20.5"
   namespace        = "kube-system"
   create_namespace = false
   cleanup_on_fail  = true
@@ -356,6 +356,33 @@ resource "helm_release" "cilium" {
     routingMode: native
     autoDirectNodeRoutes: true
     ipv4NativeRoutingCIDR: "10.244.0.0/16"
+
+    # Gateway API (ADR-0012 / Feature 4.4 — requires vendored v1.6.1 CRDs)
+    gatewayAPI:
+      enabled: true
+
+    # Transparent East-West Pod-to-Pod WireGuard Encryption (Talos in-kernel CONFIG_WIREGUARD)
+    encryption:
+      enabled: true
+      type: wireguard
+      nodeEncryption: false
+
+    # Standalone Cilium Envoy DaemonSet (LoadBalancer mode, bounded RAM for 8-20GB nodes)
+    envoy:
+      enabled: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+      securityContext:
+        capabilities:
+          keepCapNetBindService: true
+          envoy:
+            - NET_ADMIN
+            - SYS_ADMIN
+
     hubble:
       enabled: true
       relay:
@@ -426,7 +453,7 @@ resource "helm_release" "argocd" {
   name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"
   chart            = "argo-cd"
-  version          = "6.7.18"
+  version          = "10.20.6"
   namespace        = "argocd"
   create_namespace = true
   cleanup_on_fail  = true
