@@ -1,0 +1,22 @@
+# Ephemeral isolated namespace for Feature 4.4 end-to-end platform smoke validation.
+# Pruned cleanly via GitOps deletion once DoD #5 is verified.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-smoke-test
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: validation
+    platform.homelab/category: smoke-test
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+---
+# Dedicated zero-privilege ServiceAccount with token automount disabled for Knative smoke target.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: knative-smoke-sa
+  namespace: platform-smoke-test
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+automountServiceAccountToken: false

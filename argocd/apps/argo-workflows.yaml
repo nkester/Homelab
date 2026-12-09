@@ -42,11 +42,16 @@ spec:
             secretKeySecret:
               name: argo-workflows-s3-creds
               key: secretkey
+        workflow:
+          serviceAccount:
+            create: true
+            name: argo-workflow
         controller:
           workflowNamespaces:
             - argo-workflows
           workflowDefaults:
             spec:
+              serviceAccountName: argo-workflow
               ttlStrategy:
                 secondsAfterSuccess: 3600
                 secondsAfterFailure: 86400
