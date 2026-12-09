@@ -1,0 +1,44 @@
+# Ephemeral hardened Knative Serving v1.24 scale-to-zero smoke target in isolated namespace.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: orsa-smoke-fn
+  namespace: platform-smoke-test
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: validation
+    networking.knative.dev/visibility: cluster-local
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/class: "kpa.autoscaling.knative.dev"
+        autoscaling.knative.dev/min-scale: "0"
+        autoscaling.knative.dev/max-scale: "2"
+        autoscaling.knative.dev/window: "15s"
+        autoscaling.knative.dev/scale-to-zero-pod-retention-period: "15s"
+    spec:
+      serviceAccountName: knative-smoke-sa
+      containers:
+        - name: user-container
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
