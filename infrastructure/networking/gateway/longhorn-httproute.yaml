@@ -1,0 +1,28 @@
+# Interim LAN-only exposure accepted per Feature 4.4 Security Row 1;
+# Cilium Gateway API ExternalAuth enforcement tracked in Feature 5.5.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: longhorn
+  namespace: gateway-system
+  annotations:
+    forecastle.stakater.com/expose: "true"
+    forecastle.stakater.com/appName: "Longhorn Storage"
+    forecastle.stakater.com/group: "Storage"
+    forecastle.stakater.com/url: "https://longhorn.lab.nkester.com"
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - "longhorn.lab.nkester.com"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: longhorn-frontend
+          namespace: longhorn-system
+          port: 80

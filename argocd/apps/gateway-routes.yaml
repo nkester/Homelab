@@ -1,0 +1,32 @@
+# Sync Wave 3: Cilium Gateway API North-South Gateway, Centralized HTTPRoutes,
+# and Per-Service ReferenceGrants (ADR-0012 / Feature 4.4 Row 2B).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gateway-routes
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: networking
+    platform.homelab/category: gateway
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://github.com/nkester/homelab.git'
+    targetRevision: argocd-deploy
+    path: infrastructure/networking/gateway
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
