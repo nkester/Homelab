@@ -8,4 +8,5 @@ resources:
   - longhorn-httproute.yaml
   - argo-workflows-httproute.yaml
   - seaweedfs-s3-httproute.yaml
+  - forecastle-httproute.yaml
   - reference-grants.yaml

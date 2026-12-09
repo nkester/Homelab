@@ -6,11 +6,11 @@ stages:
 variables:
   ARGO_NAMESPACE: "argo-workflows"
 
+# Static read-only Kustomize lint (runs on GitLab SaaS runners for unprotected feature branches;
+# homelab-runner is a Protected runner restricted to protected branches).
 kustomize-validate:
   stage: validate
   image: alpine:3.21
-  tags:
-    - homelab-runner
   script:
     - set -eu
     - apk add --no-cache kustomize >/dev/null
