@@ -1,6 +1,6 @@
 # ADR-0012: Hybrid Cloud DNS-01 Wildcard TLS Strategy & Ingress NGINX Retirement Plan
 
-* **Status:** Accepted
+* **Status:** Accepted (NGINX Retirement Fulfilled by [ADR-0014](./0014-cilium-gateway-api-wireguard-and-forecastle-portal.md))
 * **Date:** 2026-11-29
 * **Author:** Neil Kester
 
