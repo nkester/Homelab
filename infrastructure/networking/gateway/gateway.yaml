@@ -10,8 +10,8 @@ spec:
   gatewayClassName: cilium
   infrastructure:
     annotations:
-      # Staged on 10.10.10.19 (homelab-lb-pool) in Phase 5-A; swapped to 10.10.10.18 in Phase 5-B
-      lbipam.cilium.io/ips: "10.10.10.19"
+      # Deterministically pinned to 10.10.10.18 (gateway-lb-pool) matching Cloud DNS
+      lbipam.cilium.io/ips: "10.10.10.18"
   listeners:
     - name: http
       protocol: HTTP
