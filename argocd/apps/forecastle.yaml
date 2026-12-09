@@ -1,0 +1,71 @@
+# Sync Wave 3: Official Stakater Forecastle (Apache-2.0) LAN-only service launchpad
+# at https://lab.nkester.com (Decision 5: Option B / Row 6 zero-credential posture).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: forecastle
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: portal
+    platform.homelab/category: discovery
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://stakater.github.io/stakater-charts'
+    chart: forecastle
+    targetRevision: 2.1.4
+    helm:
+      releaseName: forecastle
+      values: |
+        forecastle:
+          deployment:
+            replicas: 1
+            podSecurityContext:
+              runAsNonRoot: true
+              runAsUser: 10001
+              fsGroup: 10001
+              seccompProfile:
+                type: RuntimeDefault
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 10002
+              runAsGroup: 10002
+              readOnlyRootFilesystem: true
+              privileged: false
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              seccompProfile:
+                type: RuntimeDefault
+            resources:
+              requests:
+                cpu: 50m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+          config:
+            namespaceSelector:
+              any: false
+              matchNames:
+                - gateway-system
+            headerBackground: "#0f172a"
+            headerForeground: "#f8fafc"
+            title: "ORSA Homelab Platform"
+            crdEnabled: false
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: forecastle
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

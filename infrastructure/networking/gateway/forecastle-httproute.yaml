@@ -1,0 +1,29 @@
+# LAN-only service discovery launchpad at https://lab.nkester.com (DoD #7 / Row 6).
+# Injects Referrer-Policy: no-referrer so zero internal URL metadata leaves the LAN.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: forecastle
+  namespace: gateway-system
+spec:
+  parentRefs:
+    - name: homelab-gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - "lab.nkester.com"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Referrer-Policy
+                value: no-referrer
+      backendRefs:
+        - name: forecastle
+          namespace: forecastle
+          port: 80
