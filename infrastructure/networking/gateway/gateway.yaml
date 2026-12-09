@@ -1,0 +1,33 @@
+# Cilium Gateway API North-South Entrypoint (ADR-0012 / Feature 4.4).
+# Row 2B: allowedRoutes.namespaces.from: Same guarantees ONLY gateway-system
+# can bind North-South hostnames; backend namespaces consent via ReferenceGrant.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: homelab-gateway
+  namespace: gateway-system
+spec:
+  gatewayClassName: cilium
+  infrastructure:
+    annotations:
+      # Staged on 10.10.10.19 (homelab-lb-pool) in Phase 5-A; swapped to 10.10.10.18 in Phase 5-B
+      lbipam.cilium.io/ips: "10.10.10.19"
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: lab-nkester-com-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
