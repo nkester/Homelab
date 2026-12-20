@@ -146,7 +146,7 @@ Legend:
 
       - Implement Knative Serving to mirror AWS Lambda capabilities.
 
-🔵 Epic 4: Core Infrastructure Services
+✅ Epic 4: Core Infrastructure Services
 
   ✅ Feature 4.1: Longhorn Distributed Storage
 
@@ -160,19 +160,19 @@ Legend:
 
       - Transition cluster object storage from deprecated MinIO to an unencumbered FOSS S3 backend.
 
-  🔵 Feature 4.4: Platform Lifecycle & Version Debt Remediation
+  ✅ Feature 4.4: Platform Lifecycle & Version Debt Remediation
 
       - Execute planned declarative upgrades across Talos OS, Knative Operator/Serving, and core Helm charts, migrate retired ingress-nginx to Cilium Gateway API, and deploy a LAN service portal prior to Epic 5.
 
-🔲 Epic 5: Observability & Security Posture
+🔵 Epic 5: Observability & Security Posture
 
-  🔲 Feature 5.1: LGTM Stack Deployment
+  🔵 Feature 5.1: LGTM Stack Deployment
 
       - Implement the Loki, Grafana, Tempo, and Mimir stack for instrumentation and observability.
 
   🔲 Feature 5.2: Network Policies
 
-      - Implement network control policies that support realistic best practices.
+      - Enforce default-deny in-cluster CiliumNetworkPolicies, ER605 L3 inter-VLAN default-deny ACLs (VLAN 1 -> VLAN 10 with admin workstation allowlist), and operator CRD cascade-delete guardrails.
 
   🔲 Feature 5.3: Disaster Recovery via Velero
 
