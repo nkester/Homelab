@@ -1,3 +1,4 @@
+# Sync Wave 2: Knative Serving v1.24 Runtime & Kourier Gateway (pinned to VIP 10.10.10.17).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -21,11 +22,6 @@ spec:
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: knative-serving
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      jsonPointers:
-        - /status/terminatingReplicas
   syncPolicy:
     automated:
       prune: true

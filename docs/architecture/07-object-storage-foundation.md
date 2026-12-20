@@ -1,68 +1,59 @@
-# Architecture Blueprint: Object Storage Foundation (MinIO)
+# Architecture Blueprint: Object Storage Foundation (SeaweedFS S3)
 
 ## 1. Abstract
-**Purpose**: Provisions an on-premise, enterprise S3-compatible object storage layer using the MinIO Operator and Tenant CRD backed by Longhorn distributed block storage.  
-**Platform Tier**: Layer III (Management / Shared Infrastructure Services)  
-**Owner**: Platform Engineering
+* **Purpose:** Provisions an enterprise, strictly FOSS (`Apache-2.0`) S3-compatible object storage layer using modular **SeaweedFS** (`4.56.0`) backed by Longhorn distributed block storage, serving Argo Workflows artifacts, Velero DR backups, LGTM observability chunks, CloudNativePG WAL archives, and ORSA analytics pipelines.
+* **Platform Tier:** Layer III (Management / Shared Infrastructure Services)
+* **Owner:** Platform Engineering
+* **Supersedes:** MinIO Operator & Tenant ([ADR-0008](../adr/0008-object-storage-minio.md) → [ADR-0011](../adr/0011-minio-foss-deprecation-and-s3-migration-strategy.md) → [ADR-0013](../adr/0013-seaweedfs-s3-architecture.md))
 
 ---
 
 ## 2. Logical Design & System Concepts
 
-### 2.1 MinIO vs. Longhorn Architecture
-| Component | Longhorn (CSI Engine) | MinIO (Object Storage Engine) |
+### 2.1 SeaweedFS vs. Longhorn Separation of Concerns
+| Component | Longhorn (CSI Block Engine) | SeaweedFS (S3 Object Engine) |
 | :--- | :--- | :--- |
-| **Platform Layer** | Layer III (Block/File Storage CSI) | Layer III (S3 Object Storage Engine) |
-| **Storage Interface** | Raw Block / POSIX Volume (`/dev/sdX` / PVC) | HTTP/HTTPS S3 REST API (`GET`, `PUT`, `LIST`) |
-| **Data Abstraction** | Ext4/XFS Filesystem Blocks | Key-Value Metadata + Unstructured Objects |
-| **Primary Function** | Manages physical disk blocks & node volume replication | Provides S3 endpoint, bucket management, and policies |
-| **Relationship** | **Underlying Provider:** Supplies PVCs to MinIO server pods | **Consumer:** Runs on top of Longhorn block volumes |
+| **Platform Layer** | Layer III (Block Storage CSI) | Layer III (S3 Object Storage & Haystack Engine) |
+| **Storage Interface** | Raw Block / XFS-Ext4 Volume (`RWO` PVC) | HTTP/HTTPS S3 REST API (`GET`, `PUT`, `LIST`, Multipart) |
+| **Redundancy Role** | **2x Synchronous Cross-Node Replication** (`replicaSoftAntiAffinity: false`) | **`replication: "000"`** (1 logical copy; avoids 4x write amplification) |
+| **HDD I/O Pattern** | Block-level iSCSI across 3-node fault domain pool | Haystack append-only superblocks ($O(1)$ needle index, sequential I/O) |
+| **Relationship** | **Underlying Provider:** Supplies RWO PVCs to Master, Volume, and Filer pods | **Consumer:** Serves multi-client S3 REST endpoints over Longhorn PVCs |
 
-### 2.2 Tangible Value of S3 API Compatibility
-1. **Universal Protocol Interface:** Downstream applications (Velero backups, CloudNativePG WAL archiver, RStudio/Python analytical pipelines, KubeFlow ML artifacts) interact via standard S3 SDKs (`boto3`, `aws-cli`, `rest API`) rather than mounting local filesystems or PVCs.
-2. **Cloud-Native Portability:** Any tool designed for AWS S3 can run on-premise without code modifications simply by overriding the S3 endpoint (`http://minio.minio-tenant.svc.cluster.local:9000`).
-
-### 2.3 Visual Architectural Interaction
+### 2.2 Visual Architectural Interaction
 
 ```mermaid
-graph TD
-    subgraph L4 [Layer IV: Workloads]
-        Velero[Velero DR Controller]
-        CNPG[CloudNativePG WAL Archiver]
-        ORSA[RStudio / Analytics Pipelines]
+flowchart TD
+    subgraph External["North-South Workstation Access (VLAN 1 / VLAN 10)"]
+        CLI["Workstation S3 Client (rclone / aws / DuckDB)<br/>https://s3.lab.nkester.com (SigV4 + Let's Encrypt TLS)"]
+        NGINX["ingress-nginx (VIP: 10.10.10.18)<br/>proxy-body-size: 0 | buffering: off"]
     end
 
-    subgraph L3_Object [Layer III: MinIO S3 Object Storage]
-        S3_SVC[MinIO S3 Service :9000]
-        ESO_Secret[K8s Secret: minio-creds via ESO]
-        
-        subgraph TenantPool [MinIO Tenant Pool - Namespace: minio-tenant]
-            Pod0[MinIO Server Pod 0 - Worker 1]
-            Pod1[MinIO Server Pod 1 - Worker 2]
-        end
+    subgraph L4["Layer IV: Cluster Workloads"]
+        ArgoWF["Argo Workflows<br/>(Bucket: argo-artifacts | region: homelab-local)"]
+        Future["Epic 5/6 Consumers<br/>(LGTM, Velero, CNPG, RStudio, KubeFlow)"]
     end
 
-    subgraph L3_Block [Layer III: Longhorn CSI]
-        PVC0[PVC 0: ReadWriteOnce 10Gi]
-        PVC1[PVC 1: ReadWriteOnce 10Gi]
-        LHEngine[Longhorn Engine Replication]
+    subgraph L3_S3["Layer III: SeaweedFS Modular S3 (Namespace: seaweedfs)"]
+        ESO["ESO ExternalSecret: seaweedfs-s3-secret<br/>(Multi-Identity seaweedfs_s3_config IAM)"]
+        S3GW["seaweedfs-s3 Deployment (:8333)<br/>Stateless SigV4 S3 Gateway"]
+        Filer["seaweedfs-filer-0 (:8888 ClusterIP Only)<br/>LevelDB2 Metadata (5Gi RWO PVC)"]
+        Master["seaweedfs-master-0 (:9333 ClusterIP Only)<br/>Volume Placement (2Gi RWO PVC)"]
+        Vol0["seaweedfs-volume-0 (:8080 - worker-1)<br/>Haystack Blobs (50Gi RWO PVC)"]
+        Vol1["seaweedfs-volume-1 (:8080 - controlplane-1)<br/>Haystack Blobs (50Gi RWO PVC)"]
     end
 
-    subgraph L1 [Layer I: Physical Hardware]
-        W01_Disk[(Worker 1: HP 590 - Dual 931.5GB HDDs)]
-        W02_Disk[(Worker 2: Lenovo 310S - 465.8GB HDD)]
+    subgraph L3_Block["Layer III: Longhorn CSI (2x Synchronous Block Replicas)"]
+        LH["Longhorn Engine (3-Node Fault Domain Pool)<br/>controlplane-1 | worker-1 | worker-2"]
     end
 
-    %% Flow
-    L4 -- S3 REST API GET/PUT --> S3_SVC
-    S3_SVC --> Pod0 & Pod1
-    ESO_Secret -. Authentication .-> TenantPool
-    
-    Pod0 --> PVC0
-    Pod1 --> PVC1
-    PVC0 & PVC1 --> LHEngine
-    
-    LHEngine ==> W01_Disk & W02_Disk
+    CLI --> NGINX -->|"SigV4 Auth Only"| S3GW
+    ArgoWF -->|"http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333"| S3GW
+    Future --> S3GW
+    ESO -.->|"Mounted IAM JSON"| S3GW
+    S3GW --> Filer
+    Filer --> Master
+    Filer --> Vol0 & Vol1
+    Master & Filer & Vol0 & Vol1 --> LH
 ```
 
 ---
@@ -70,54 +61,57 @@ graph TD
 ## 3. Implementation Details
 
 ### 3.1 Decoupled ArgoCD 2-App Pattern
-MinIO is deployed as **two separate ArgoCD Applications** to isolate failure domains:
-- **`minio-operator.yaml` (Sync Wave 1):** Subscribes to official Helm chart (`https://operator.min.io/`) to install Custom Resource Definitions (`tenants.minio.min.io`) and the cluster-wide controller in `minio-operator` namespace.
-- **`minio-tenant.yaml` (Sync Wave 2):** Tracks `infrastructure/storage/minio` to deploy instance custom resources (`Tenant`, `ExternalSecret`, `Job`) in `minio-tenant` namespace.
+SeaweedFS is deployed via two ArgoCD Applications to guarantee Secret hydration before pod startup:
+* **`argocd/apps/seaweedfs-config.yaml` (Sync Wave `1`):** Tracks `infrastructure/storage/seaweedfs/` (`CreateNamespace=true`, `ServerSideApply=true`, `ServerSideDiff=true`). Hydrates `Secret/seaweedfs-s3-secret` (data key `seaweedfs_s3_config`) via ESO `ClusterSecretStore/gitlab-secret-store`.
+* **`argocd/apps/seaweedfs.yaml` (Sync Wave `2`):** Native ArgoCD Helm release (`https://seaweedfs.github.io/seaweedfs/helm`, chart `seaweedfs` `4.56.0` / `appVersion: 4.56`, `ServerSideApply=true`, `ServerSideDiff=true`).
+* **`infrastructure/networking/ingress/seaweedfs-s3-ingress.yaml` (Sync Wave `3` via `ingress-routes`):** Exposes `https://s3.lab.nkester.com` → `seaweedfs-s3:8333` with `proxy-body-size: "0"`, `proxy-request-buffering: "off"`, and `proxy-buffering: "off"`.
 
-*Rationale:* CRDs must be fully registered in the Kubernetes API before ArgoCD evaluates `Tenant` manifests. Furthermore, operator restarts do not disrupt active data plane storage pods.
+### 3.2 Multi-Identity Zero-Token-in-Git IAM Governance
+Credentials never touch Git. GitLab CI/CD Variables (`S3_ADMIN_ACCESS_KEY`, `S3_ADMIN_SECRET_KEY`, `S3_ARGO_ACCESS_KEY`, `S3_ARGO_SECRET_KEY`) hydrate `seaweedfs_s3_config` with least-privilege scoping:
+* **`admin`:** `["Admin", "Read", "Write", "List", "Tagging"]` (cluster administration, migration, Velero DR bucket management).
+* **`argo-workflows`:** `["Read:argo-artifacts", "Write:argo-artifacts", "List:argo-artifacts"]` (strictly isolated to `argo-artifacts`; hydrated separately into `argo-workflows/argo-workflows-s3-creds`).
 
-### 3.2 Storage Access Mode & Replication Optimization (`ReadWriteOnce` & Longhorn Replica Tuning)
-Individual MinIO server pods mount Longhorn PVCs using `ReadWriteOnce` (RWO) access mode.
-- **Why RWO?** Distributed object stores manage erasure coding, volume locking, and data integrity at the application layer. Direct unmediated block access (RWO) per server pod prevents POSIX lock contention and filesystem corruption.
-- **Multi-Client Access:** Concurrent multi-client read/write (`ReadWriteMany` access pattern) is served at the **S3 HTTP API layer** over network endpoints, while underlying disk volumes remain strictly single-writer block devices.
-- **HDD Performance & Write Amplification Optimization:** Mechanical HDDs suffer from low IOPS (~100-200 IOPS). Feature 3.4 utilizes the existing default `longhorn` StorageClass (`storageClassName: longhorn`). If write amplification tuning is required in future iterations, a custom StorageClass with `numberOfReplicas: 1` can be provisioned to delegate node resiliency entirely to MinIO's application pool.
-
-### 3.3 Storage Capacity & Dynamic Expansion
-- **Baseline Allocation:** Initial PVC size is provisioned at `10Gi` per server volume as a conservative baseline to preserve physical disk capacity on worker nodes (`worker-1`: Dual 931.5GB HDDs, `worker-2`: 465.8GB HDD).
-- **Vertical Expansion (Dynamic PVC Resize):** Longhorn supports dynamic volume expansion (`allowVolumeExpansion: true`). Storage capacity can be vertically scaled by modifying the PVC storage request in `infrastructure/storage/minio/tenant.yaml` (e.g., `10Gi` -> `50Gi`) once provisioned in Phase 2; Longhorn resizes the filesystem online without service interruption.
-- **Horizontal Expansion (MinIO Pools):** In MinIO Operator v6+, `volumesPerServer` is immutable within an existing pool. Large capacity additions are performed horizontally by appending a new `pool` block to the `Tenant` custom resource.
-
-### 3.3 Zero-Token-in-Git Secret Integration
-Administrative root credentials (`rootUser` and `rootPassword`) are managed out-of-git in GitLab CI/CD variables and hydrated dynamically by External Secrets Operator:
-- **`ExternalSecret` Manifest:** `infrastructure/storage/minio/tenant-secret.yaml`
-- **Target Secret:** `minio-creds` in namespace `minio-tenant`
-- **Secret Keys:** `config.env` formatted payload consumed by MinIO Tenant spec.
+### 3.3 Baseline Buckets & Region Convention
+* **Standardized Region:** `homelab-local` (explicit non-AWS identifier satisfying AWS SigV4 signing scope).
+* **Provisioned Buckets:** `test-bucket`, `velero-backups` (pre-staged for Feature 5.3 Velero DR), `argo-artifacts` (active Argo Workflows artifact repository).
+* **Online Expansion:** Volume PVCs (`2 x 50Gi` initially) use `storageClassName: longhorn` (`allowVolumeExpansion: true`) and can scale vertically online or horizontally by incrementing `volume.replicas`.
 
 ---
 
 ## 4. Resilience & Failure Domains
 
-- **Node Failures:** The MinIO Tenant pool spans 2 worker nodes (`worker-1` on `10.10.10.52` and `worker-2` on `10.10.10.53`). Longhorn maintains block replication across nodes.
-- **WAN Outages:** S3 object storage operations continue without disruption during WAN outages. Secret rehydration via ESO caches existing `minio-creds` in `etcd`.
-- **Data Persistence:** Disks are backed by physical SATA HDDs formatted via Longhorn.
+* **Cross-Node Volume Anti-Affinity:** `seaweedfs-volume` configures preferred `podAntiAffinity` across `kubernetes.io/hostname`, placing `volume-0` (`worker-1`) and `volume-1` (`controlplane-1`) on separate physical chassis.
+* **Block-Level Node Survivability:** Every Master (`2Gi`), Filer (`5Gi`), and Volume (`2 x 50Gi`) PVC is backed by Longhorn `numberOfReplicas: 2` (`replicaSoftAntiAffinity: false`). Loss of any single bare-metal node leaves surviving block replicas online across the remaining two nodes.
+* **WAN Outage Tolerance:** All S3 traffic (East-West pod-to-pod and North-South LAN) continues uninterrupted during WAN outages; ESO caches hydrated secrets in `etcd`.
 
 ---
 
 ## 5. Security Posture
 
-- **Namespace Isolation:** Operator runs in `minio-operator`; Tenant runs in `minio-tenant`.
-- **Credential Governance:** Zero plain-text credentials stored in version control.
-- **Network Boundaries:** Internal cluster DNS (`minio.minio-tenant.svc.cluster.local:9000`) restricts S3 API traffic to cluster-internal network policies.
+* **Strict Auth Isolation:** Standalone `seaweedfs-s3` (`:8333`) enforces AWS Signature V4 (`enableAuth: true`; unauthenticated `GET /` returns HTTP `403`). Unauthenticated Master (`:9333`) and Filer (`:8888`) admin UIs have zero Ingress routes and are reachable strictly via `ClusterIP` (`kubectl port-forward`).
+* **Zero-Token-in-Git:** All S3 access/secret keys are masked GitLab CI/CD Variables hydrated by ESO.
+* **Epic 5.2 Network Policy Port Matrix:** `9333`/`19333` (Master HTTP/gRPC), `8080`/`18080` (Volume HTTP/gRPC), `8888`/`18888` (Filer HTTP/gRPC), `8333` (S3 API), `9327` (Prometheus metrics).
 
 ---
 
 ## 6. Verification & Validation (DoD)
 
-- **Command 1 (Operator):** `kubectl get pods -n minio-operator -l app.kubernetes.io/name=operator`
-- **Command 2 (CRD):** `kubectl get crd tenants.minio.min.io`
-- **Command 3 (Tenant & PVCs):** `kubectl get tenant,pods,pvc -n minio-tenant`
-- **Command 4 (S3 Endpoint Health):** 
-  ```bash
-  kubectl run s3-test --rm -i --tty --image=curlimages/curl -- \
-    curl -s -I http://minio.minio-tenant.svc.cluster.local:9000/minio/health/live
-  ```
+Verify ArgoCD applications are `Synced` and `Healthy`:
+```bash
+kubectl get applications -n argocd seaweedfs-config seaweedfs ingress-routes
+```
+
+Verify ESO secret hydration (`SecretSynced` / `True`):
+```bash
+kubectl get externalsecret -n seaweedfs -o custom-columns=NAME:.metadata.name,STATUS:.status.conditions[0].reason,READY:.status.conditions[0].status
+```
+
+Verify SeaweedFS pods, Longhorn RWO PVCs, and Services:
+```bash
+kubectl get pods,pvc,svc -n seaweedfs -o wide
+```
+
+Verify North-South HTTPS TLS + AWS SigV4 authentication gate (must return `403`):
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://s3.lab.nkester.com/
+```

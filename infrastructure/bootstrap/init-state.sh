@@ -13,7 +13,9 @@ fi
 : "${GITLAB_USER:?Error: GITLAB_USER is not set. Define it in .env or export it in your shell.}"
 : "${GITLAB_PROJECT_ID:?Error: GITLAB_PROJECT_ID is not set. Define it in .env or export it in your shell.}"
 : "${GITLAB_TOKEN:?Error: GITLAB_TOKEN is not set. Define it in .env or export it in your shell.}"
-STATE_NAME="${STATE_NAME:-homelab-bootstrap}"
+# Hard-pin state name so an inherited/copied .env STATE_NAME variable
+# can never redirect bare-metal bootstrap OpenTofu against another GitLab state.
+STATE_NAME="homelab-bootstrap"
 
 STATE_URL="https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ID}/terraform/state/${STATE_NAME}"
 

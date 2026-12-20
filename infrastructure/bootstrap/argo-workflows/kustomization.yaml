@@ -4,14 +4,8 @@ kind: Kustomization
 namespace: argo-workflows
 
 resources:
-  - https://github.com/argoproj/argo-workflows/releases/download/v3.5.4/quick-start-minimal.yaml
   - gitlab-runner-rbac.yaml
+  - argo-operator-rbac.yaml
   - dag-workflow-template.yaml
   - knative-trigger-workflow-template.yaml
-
-images:
-  - name: minio/minio
-    newName: pgsty/minio
-    newTag: RELEASE.2026-08-04T00-00-00Z
-
-
+  - argo-s3-external-secret.yaml

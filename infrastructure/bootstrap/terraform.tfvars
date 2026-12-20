@@ -2,11 +2,13 @@
 # Feature 3.4-R: Iterative Node Provisioning Configuration (terraform.tfvars)
 # ==============================================================================
 
-cluster_name  = "homelab-cluster"
-talos_version = "v1.13.7"
-cluster_vip   = "10.10.10.10"
-gateway_ip    = "10.10.10.1"
-node_subnet   = "10.10.10.0/24"
+cluster_name          = "homelab-cluster"
+talos_version         = "v1.13.7"
+talos_upgrade_version = "v1.14.6"
+kubernetes_version    = "1.36.1"
+cluster_vip           = "10.10.10.10"
+gateway_ip            = "10.10.10.1"
+node_subnet           = "10.10.10.0/24"
 
 # ------------------------------------------------------------------------------
 # Step 3.1: Control Plane Node (HP Compaq Pro 6300 SFF - 20GB RAM)
@@ -18,7 +20,6 @@ control_plane = {
   ip                   = "10.10.10.51"
   interface            = "eno1"
   install_disk         = "/dev/sda"
-  installer_image      = "factory.talos.dev/installer/613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245:v1.13.7"
   allow_scheduling     = true
   mount_secondary_disk = true
 }
@@ -37,7 +38,6 @@ worker_nodes = {
     ip                   = "10.10.10.52"
     interface            = "enp2s0"
     install_disk         = "/dev/sdc"
-    installer_image      = "factory.talos.dev/installer/71405e3fe611adf767ae6e03aa4bf7535f53b8f7abbdc24a466b65d06af43a09:v1.13.7"
     mount_secondary_disk = true
   }
 
@@ -47,7 +47,6 @@ worker_nodes = {
     ip                   = "10.10.10.53"
     interface            = "enp2s0"
     install_disk         = "/dev/sdc"
-    installer_image      = "factory.talos.dev/installer/71405e3fe611adf767ae6e03aa4bf7535f53b8f7abbdc24a466b65d06af43a09:v1.13.7"
     mount_secondary_disk = false
   }
 }

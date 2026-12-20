@@ -1,6 +1,6 @@
 # ADR-0009: Serverless Execution and Ingress Strategy (Knative + Kourier vs NGINX)
 
-* **Status:** Accepted
+* **Status:** Accepted *(Amended by [ADR-0012](./0012-ingress-tls-and-nginx-retirement.md): VIP pools deterministically split by `serviceSelector` and `ingress-nginx` scheduled for Cilium Gateway API migration in Feature 4.4)*
 * **Date:** 2026-11-23
 * **Author:** Neil Kester
 
