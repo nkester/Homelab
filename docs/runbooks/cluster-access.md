@@ -1,33 +1,39 @@
 # Operational Runbook: Cluster UI, API & Service Access
 
-Centralized reference for accessing management UIs over automated Let's Encrypt HTTPS (`*.lab.nkester.com`), extracting ephemeral session tokens, and running read-only service checks. Strictly adheres to the **Zero-Token-in-Git** policy—no credentials are stored here; all secrets are extracted dynamically from the cluster at runtime.
+Centralized reference for accessing management UIs over automated Let's Encrypt HTTPS (`lab.nkester.com`, `*.lab.nkester.com`), extracting ephemeral session tokens, and running read-only service checks. Strictly adheres to the **Zero-Token-in-Git** policy—no credentials are stored here; all secrets are extracted dynamically from the cluster at runtime.
 
 ## Active Routable Endpoints Directory
 
 | Service | Routable URL / Endpoint | VIP | Protocol / TLS | Namespace / Backend | Authentication |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ArgoCD UI & API** | `https://argocd.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `argocd/argocd-server:80` | `admin` + Secret password |
-| **Argo Workflows UI & API** | `https://workflows.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `argo-workflows/argo-server:2746` | `Bearer` SA Token |
-| **Longhorn Storage UI** | `https://longhorn.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `longhorn-system/longhorn-frontend:80` | Enclave Network Isolation |
-| **SeaweedFS S3 API** | `https://s3.lab.nkester.com` | `10.10.10.18` | HTTPS (Let's Encrypt Wildcard) | `seaweedfs/seaweedfs-s3:8333` | AWS SigV4 (`region: homelab-local`) |
-| **Knative Serverless (`fn`)** | `http://<svc>-<ns>.fn.lab.nkester.com` *(e.g. `http://helloworld-go-default.fn.lab.nkester.com`)* | `10.10.10.17` | HTTP *(TLS in Feature 4.4)* | `knative-serving/kourier:80` | Workload-specific |
+| **Forecastle Launchpad** | `https://lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `forecastle/forecastle:80` | LAN Isolation *(Feature 5.5 ExternalAuth)* |
+| **ArgoCD UI & API** | `https://argocd.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `argocd/argocd-server:80` | `admin` + Secret password |
+| **Argo Workflows UI & API** | `https://workflows.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `argo-workflows/argo-workflows-server:2746` | Ephemeral `Bearer` SA Token (`client` mode) |
+| **Longhorn Storage UI** | `https://longhorn.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `longhorn-system/longhorn-frontend:80` | LAN Isolation *(Feature 5.5 ExternalAuth)* |
+| **SeaweedFS S3 API** | `https://s3.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `seaweedfs/seaweedfs-s3:8333` | AWS SigV4 (`region: homelab-local`) |
+| **Knative Serverless (`fn`)** | `http://<svc>-<ns>.fn.lab.nkester.com` | `10.10.10.17` | HTTP (Kourier Envoy) | `knative-serving/kourier:80` | Workload-specific |
 | **Kubernetes API Server** | `https://10.10.10.10:6443` | `10.10.10.10` | HTTPS (Talos Cluster PKI) | Control Plane (`controlplane-1`) | Client Cert (`kubeconfig`) |
 
 ---
 
 ## DNS Resolution (Zero-Config Across VLAN 1 Wi-Fi & VLAN 10 Ethernet)
 
-Google Cloud DNS (`infrastructure/cloud-gcp/`) publishes wildcard `A` records (`*.lab.nkester.com -> 10.10.10.18` and `*.fn.lab.nkester.com -> 10.10.10.17`), so laptops and mobile phones on VLAN 1 Wi-Fi or VLAN 10 Ethernet resolve all enclave UIs and serverless endpoints automatically without per-device `/etc/hosts` edits *(and non-routable RFC 1918 keeps both VIPs unreachable from the external WAN)*.
-
-> [!TIP]
-> Remove any manual `10.10.10.18 ...` lines added during Feature 4.2 testing from `/etc/hosts` once `dig argocd.lab.nkester.com +short` returns `10.10.10.18`, keeping `/etc/hosts` solely as an optional fallback during extended ISP/WAN outages.
+Google Cloud DNS (`infrastructure/cloud-gcp/`) publishes apex and wildcard `A` records (`lab.nkester.com -> 10.10.10.18`, `*.lab.nkester.com -> 10.10.10.18`, and `*.fn.lab.nkester.com -> 10.10.10.17`), so laptops and mobile devices on VLAN 1 Wi-Fi or VLAN 10 Ethernet resolve all enclave UIs and serverless endpoints automatically without per-device `/etc/hosts` edits *(and non-routable RFC 1918 keeps both VIPs unreachable from the external WAN)*.
 
 ---
 
-## 1. ArgoCD (GitOps Control Plane)
+## 1. Forecastle Launchpad (LAN Service Discovery)
 
-* **HTTPS Ingress URL:** `https://argocd.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
-* **Namespace:** `argocd` | **Backend Service:** `svc/argocd-server` (`80/TCP`, `--insecure` behind TLS termination)
+* **HTTPS Gateway URL:** `https://lab.nkester.com` *(Let's Encrypt TLS via Cilium Gateway `10.10.10.18`, `Referrer-Policy: no-referrer`)*
+* **Namespace:** `forecastle` | **Backend Service:** `svc/forecastle` (`80/TCP`)
+* **Discovery Scope:** Read-only `HTTPRoute` discovery strictly restricted to `namespace: gateway-system` (`crdEnabled: false`).
+
+---
+
+## 2. ArgoCD (GitOps Control Plane)
+
+* **HTTPS Gateway URL:** `https://argocd.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
+* **Namespace:** `argocd` | **Backend Service:** `svc/argocd-server` (`80/TCP`, `--insecure` behind Gateway TLS + Cilium WireGuard E-W)
 * **Username:** `admin`
 
 Extract initial `admin` password:
@@ -35,39 +41,28 @@ Extract initial `admin` password:
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 --decode && echo
 ```
 
-*(Fallback port-forward if Ingress is under maintenance: `kubectl -n argocd port-forward svc/argocd-server 8080:80` → `http://localhost:8080`)*
+*(Fallback port-forward if Gateway is under maintenance: `kubectl -n argocd port-forward svc/argocd-server 8080:80` → `http://localhost:8080`)*
 
 ---
 
-## 2. Argo Workflows (DAG Orchestration)
+## 3. Argo Workflows (DAG Orchestration)
 
-* **HTTPS Ingress URL:** `https://workflows.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
-* **Namespace:** `argo-workflows` | **Backend Service:** `svc/argo-server` (`2746/TCP`, re-encrypted via `backend-protocol: HTTPS`)
+* **HTTPS Gateway URL:** `https://workflows.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
+* **Namespace:** `argo-workflows` | **Backend Service:** `svc/argo-workflows-server` (`2746/TCP`, plain HTTP behind Gateway TLS + Cilium WireGuard E-W)
 
-Extract Bearer token (for UI login or REST API calls — **also update GitLab CI/CD Variable `ARGO_WORKFLOW_TOKEN` with this output after any Plane 1 cluster rebuild**):
+### Interactive UI Login (1-Hour Ephemeral Operator Token)
+Mint a short-lived token for `ServiceAccount/argo-workflows-server` and paste the **entire output including the `Bearer ` prefix** into the UI login box at `https://workflows.lab.nkester.com`:
+```bash
+printf 'Bearer %s\n' "$(kubectl create token argo-workflows-server -n argo-workflows --duration=1h)"
+```
+
+### CI/CD Submitter Token (`gitlab-ci-runner`)
+Extract the scoped CI submission token (`workflows: [get, list, watch, create]`, read-only `workflowtemplates`) to update GitLab CI/CD Variable `ARGO_WORKFLOW_TOKEN` after any Plane 1 cluster rebuild:
 ```bash
 kubectl get secret gitlab-ci-runner-token -n argo-workflows -o jsonpath='{.data.token}' | base64 --decode && echo
 ```
 
-### Executing `knative-event-trigger` from the Argo Workflows UI
-
-1. Open **`https://workflows.lab.nkester.com`** in your browser and authenticate with `Bearer <TOKEN>` from above.
-2. *(Optional)* In a terminal, watch `helloworld-go` scale from `0` -> `2/2 Running` -> `0`:
-```bash
-kubectl get pods -n default -l serving.knative.dev/service=helloworld-go -o wide -w
-```
-3. In the left navigation bar, select **Workflow Templates** → click **`knative-event-trigger`** → click **Submit**.
-4. Leave `target_url` set to the default (`http://helloworld-go.default.svc.cluster.local`) and click **Submit**.
-5. Inspect the execution status and HTTP response logs:
-```bash
-kubectl get workflows -n argo-workflows --sort-by=.metadata.creationTimestamp
-```
-```bash
-kubectl logs -n argo-workflows -l workflows.argoproj.io/workflow=<WORKFLOW_NAME> -c main
-```
-
-### Submitting `knative-event-trigger` via HTTPS Ingress REST API (No Browser Required)
-
+### Submitting `knative-event-trigger` via HTTPS Gateway REST API
 ```bash
 TOKEN=$(kubectl get secret gitlab-ci-runner-token -n argo-workflows -o jsonpath='{.data.token}' | base64 --decode | tr -d '\r\n')
 curl -f -X POST "https://workflows.lab.nkester.com/api/v1/workflows/argo-workflows/submit" \
@@ -78,15 +73,10 @@ curl -f -X POST "https://workflows.lab.nkester.com/api/v1/workflows/argo-workflo
 
 ---
 
-## 3. Knative Serving (Kourier Gateway)
+## 4. Knative Serving (Kourier Gateway)
 
 * **Namespace:** `knative-serving` | **LoadBalancer VIP:** `10.10.10.17` (Pinned via `CiliumLoadBalancerIPPool/kourier-lb-pool`)
 * **External Domain:** `*.fn.lab.nkester.com` (`<svc>-<ns>.fn.lab.nkester.com` → `10.10.10.17` in Google Cloud DNS) | **Internal DNS:** `http://<svc>.<ns>.svc.cluster.local`
-
-Invoke `helloworld-go` externally through Kourier VIP (resolves automatically via Cloud DNS):
-```bash
-curl -i http://helloworld-go-default.fn.lab.nkester.com
-```
 
 List all Knative Services and Revisions:
 ```bash
@@ -95,21 +85,21 @@ kubectl get ksvc,revision -A
 
 ---
 
-## 4. Longhorn (Distributed Block Storage UI)
+## 5. Longhorn (Distributed Block Storage UI)
 
-* **HTTPS Ingress URL:** `https://longhorn.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
+* **HTTPS Gateway URL:** `https://longhorn.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`)*
 * **Namespace:** `longhorn-system` | **Backend Service:** `svc/longhorn-frontend` (`80/TCP`)
 
-*(Fallback port-forward if Ingress is under maintenance: `kubectl -n longhorn-system port-forward svc/longhorn-frontend 8081:80` → `http://localhost:8081`)*
+*(Fallback port-forward if Gateway is under maintenance: `kubectl -n longhorn-system port-forward svc/longhorn-frontend 8081:80` → `http://localhost:8081`)*
 
 ---
 
-## 5. SeaweedFS FOSS S3 Object Storage (ADR-0013)
+## 6. SeaweedFS FOSS S3 Object Storage (ADR-0013)
 
 * **External HTTPS S3 API:** `https://s3.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`; AWS SigV4 required; `region: homelab-local`)*
 * **In-Cluster S3 API:** `http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333`
 * **Namespace:** `seaweedfs` | **Provisioned Buckets:** `test-bucket`, `velero-backups`, `argo-artifacts`
-* **Admin UIs (`ClusterIP`-Only — No Native Auth):** Master (`:9333`) and Filer (`:8888`) are intentionally isolated from North-South Ingress.
+* **Admin UIs (`ClusterIP`-Only — No Native Auth):** Master (`:9333`) and Filer (`:8888`) are intentionally isolated from North-South Gateway routing.
 
 Verify SigV4 authentication gate on external HTTPS S3 endpoint (unauthenticated `GET /` must return `403`):
 ```bash
@@ -132,7 +122,7 @@ kubectl get pods,pvc,svc -n seaweedfs -o wide
 
 ---
 
-## 6. Core Cluster Health Checks (Read-Only)
+## 7. Core Cluster Health Checks (Read-Only)
 
 Verify all Talos nodes and Kubernetes API readiness:
 ```bash
@@ -149,7 +139,12 @@ Verify Cilium LoadBalancer VIP allocations (`10.10.10.17–10.10.10.25`):
 kubectl get svc -A --field-selector spec.type=LoadBalancer
 ```
 
-Verify Let's Encrypt wildcard `Certificate` and active HTTPS `Ingress` routes:
+Verify Let's Encrypt wildcard `Certificate`, Cilium `Gateway`, and `HTTPRoute` bindings:
 ```bash
-kubectl get certificate,ingress -A
+kubectl get certificate,gateway,httproute -n gateway-system
+```
+
+Verify Cilium WireGuard East-West encryption peers across nodes:
+```bash
+kubectl -n kube-system exec ds/cilium -- cilium-dbg encrypt status
 ```
