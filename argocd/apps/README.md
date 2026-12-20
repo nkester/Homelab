@@ -6,13 +6,14 @@ This directory contains declarative Kubernetes `Application` CRD manifests manag
 ## Execution Plan & Governance
 1. **App-of-Apps Pattern Execution:** Any `Application` manifest (`kind: Application`) placed in this directory is automatically discovered and applied by `root-app.yaml`.
 2. **Sync Wave Ordering:** Application manifests placed here define `argocd.argoproj.io/sync-wave` annotations to control dependency execution order:
-   * **Wave -1:** System Configuration & Core API CRDs (`system-config.yaml`, `gateway-api-crds.yaml`).
+   * **Wave -1:** System Configuration & Core API CRDs (`system-config.yaml`, `argocd-crds.yaml`, `gateway-api-crds.yaml`).
    * **Wave 0:** Core Networking & Platform Operators (`cilium-lb-ipam.yaml`, `argo-workflows.yaml`, `gitlab-runner.yaml`, `external-secrets-operator.yaml`).
    * **Wave 1:** Storage, TLS, Serverless Operators & Service Configs (`longhorn.yaml`, `cert-manager.yaml`, `external-secrets-config.yaml`, `argo-workflows-config.yaml`, `knative-operator.yaml`, `seaweedfs-config.yaml`).
    * **Wave 2:** Storage Topology, TLS Issuers, Object Storage & Serverless Control Plane (`longhorn-config.yaml`, `cert-manager-config.yaml`, `seaweedfs.yaml`, `knative-serving.yaml`).
    * **Wave 3+:** Gateway Routing, Service Portal & Workload Layer (`gateway-routes.yaml`, `forecastle.yaml`, CloudNativePG, RStudio, VSCode).
 3. **Active Managed Applications:**
    * [`system-config.yaml`](/argocd/apps/system-config.yaml): Sync Wave `-1` — ArgoCD System Configuration (ADR-0006).
+   * [`argocd-crds.yaml`](/argocd/apps/argocd-crds.yaml): Sync Wave `-1` — Vendored ArgoCD `v3.6.4` CRDs (`ServerSideApply=true`, `prune: false`; mirrored in Talos `cluster.extraManifests` for clean DR).
    * [`gateway-api-crds.yaml`](/argocd/apps/gateway-api-crds.yaml): Sync Wave `-1` — Vendored Kubernetes Gateway API `v1.6.1` Standard CRDs (ADR-0014).
    * [`cilium-lb-ipam.yaml`](/argocd/apps/cilium-lb-ipam.yaml): Sync Wave `0` — Cilium LoadBalancer IPAM (`kourier-lb-pool` `.17`, `gateway-lb-pool` `.18`, `homelab-lb-pool` `.19–.25`) & L2 Announcements.
    * [`argo-workflows.yaml`](/argocd/apps/argo-workflows.yaml): Sync Wave `0` — Official Argo Workflows Native Helm (`2.0.21` / `v4.1.7`, `authModes: [client]`, SeaweedFS S3 artifact repo, `argo-workflow` SA, `ttlStrategy` + `podGC: OnWorkflowSuccess`).

@@ -107,7 +107,8 @@ Feature,5.4,Internal PKI & Trust Distribution (cert-manager Private CA & trust-m
  4. Root CA private key Secret verified in Velero disaster recovery backup scope"
 Feature,5.5,Gateway Authentication & Identity Proxy (Cilium ExternalAuth),"Enforce North-South Gateway API authentication (Basic-Auth / OIDC forward-auth via ESO-backed credentials) in front of unauthenticated cluster UIs (Longhorn, Forecastle) and stage shared auth foundation for Epic 6 IDEs.",To Do,"1. FOSS forward-auth / Basic-Auth service deployed via ArgoCD with ESO-managed credentials (Zero-Token-in-Git)
  2. Cilium Gateway API ExternalAuth / auth filter enforced on Longhorn UI and Forecastle HTTPRoutes
- 3. Unauthenticated HTTPS requests to protected routes return 401/302 challenge while authenticated sessions succeed"
+ 3. Unauthenticated HTTPS requests to protected routes return 401/302 challenge while authenticated sessions succeed
+ 4. ArgoCD migrated off bootstrap argocd-initial-admin-secret onto a local account or SSO identity and initial admin secret removed"
 Epic,6,Data Layer & Analytics,The 'ORSA' workload layer.,To Do,"1. RStudio/VSCode accessible via ingress
  2. Postgres clusters healthy
  3. ML workflow foundations verified"
