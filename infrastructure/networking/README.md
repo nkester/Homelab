@@ -2,7 +2,7 @@
 
 ## 1. Local & Cloud-Edge DNS Schema
 * **Internal Kubernetes Traffic:** `cluster.local`
-* **North-South HTTPS Ingress (`10.10.10.18`):** `*.lab.nkester.com` — ACME `DNS-01` subzone delegated from Squarespace (`nkester.com`) to Google Cloud DNS (`nkester-homelab-platform` / `lab-nkester-com`), with wildcard `A` record `*.lab.nkester.com. -> 10.10.10.18` for zero-config Wi-Fi/LAN resolution (see [ADR-0012](../../docs/adr/0012-ingress-tls-and-nginx-retirement.md)).
+* **North-South HTTPS Gateway (`10.10.10.18`):** `lab.nkester.com` & `*.lab.nkester.com` — ACME `DNS-01` subzone delegated from Squarespace (`nkester.com`) to Google Cloud DNS (`nkester-homelab-platform` / `lab-nkester-com`), with apex `lab.nkester.com.` and wildcard `*.lab.nkester.com.` `A` records pointing to `10.10.10.18` (see [ADR-0012](../../docs/adr/0012-ingress-tls-and-nginx-retirement.md) and [ADR-0014](../../docs/adr/0014-cilium-gateway-api-wireguard-and-forecastle-portal.md)).
 * **Knative Kourier Serverless (`10.10.10.17`):** `*.fn.lab.nkester.com` (`<service>-<namespace>.fn.lab.nkester.com`, wildcard `A` record `*.fn.lab.nkester.com. -> 10.10.10.17` in Google Cloud DNS).
 * **Upstream Forwarders:** `1.1.1.1` (Cloudflare) / `8.8.8.8` (Google)
 
@@ -29,11 +29,12 @@
 | :--- | :--- | :--- | :--- |
 | **API Server VIP** | HA Control Plane | `10.10.10.10` | Talos Native L2 VIP |
 | **Kourier Gateway** | Knative Serverless Ingress | `10.10.10.17` | Cilium LB IPAM (`kourier-lb-pool` `serviceSelector`) + L2 |
-| **NGINX Ingress** | Primary North-South Ingress | `10.10.10.18` | Cilium LB IPAM (`ingress-nginx-lb-pool` + `lbipam.cilium.io/ips`) + L2 |
+| **Cilium Gateway API** | Primary North-South HTTPS Gateway (`gateway-system`) | `10.10.10.18` | Cilium LB IPAM (`gateway-lb-pool` `serviceSelector`) + L2 |
 | **Shared LB Pool** | Unallocated LoadBalancer VIPs | `10.10.10.19 - 10.10.10.25` | Cilium LB IPAM (`homelab-lb-pool`) |
 
-### 2.4 CNI & Pod Networking Block
+### 2.4 CNI, East-West Encryption & Pod Networking Block
 | Service | Purpose | IP / Range | Manager |
 | :--- | :--- | :--- | :--- |
 | **Pod CIDR** | eBPF Native Routing Range | `10.244.0.0/16` | Cilium IPAM |
+| **WireGuard Mesh** | Transparent East-West Pod Encryption (`cilium_wg0`) | UDP `51871` | Cilium `1.20.5` / OpenTofu |
 | **Hubble Relay** | Flow Telemetry Service | Port `4245/TCP` | Helm / OpenTofu |

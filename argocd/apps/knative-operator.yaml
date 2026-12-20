@@ -1,3 +1,5 @@
+# Sync Wave 1: Official Knative Operator (Apache-2.0) via native ArgoCD Helm (v1.24.0).
+# Supports Kubernetes v1.35-v1.36 with native EndpointSlice networking reconcilers.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -6,6 +8,7 @@ metadata:
   labels:
     app.kubernetes.io/part-of: homelab
     platform.homelab/layer: serverless
+    platform.homelab/category: operator
   annotations:
     argocd.argoproj.io/sync-wave: "1"
     argocd.argoproj.io/compare-options: ServerSideDiff=true
@@ -14,21 +17,14 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: 'https://github.com/nkester/homelab.git'
-    targetRevision: argocd-deploy
-    path: infrastructure/serverless/knative/operator
+    repoURL: 'https://knative.github.io/operator'
+    chart: knative-operator
+    targetRevision: v1.24.0
+    helm:
+      releaseName: knative-operator
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: knative-operator
-  ignoreDifferences:
-    - group: apps
-      kind: Deployment
-      jsonPointers:
-        - /status/terminatingReplicas
-    - group: rbac.authorization.k8s.io
-      kind: ClusterRole
-      jsonPointers:
-        - /rules
   syncPolicy:
     automated:
       prune: true

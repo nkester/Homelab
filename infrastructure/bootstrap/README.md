@@ -4,27 +4,22 @@
 
 ### Architecture & State Management
 This module utilizes OpenTofu to generate deterministic cryptographic material, machine secrets, and YAML configuration patches for the immutable Talos Linux nodes. 
-* **Provider:** `siderolabs/talos` locked to `v0.12.0-alpha.5`, `hashicorp/helm` locked to `~> 2.12`.
+* **Providers:** `siderolabs/talos` pinned to `0.12.0` GA (using `talos_machine` and declarative `talos_image_factory_schematic` + `talos_image_factory_urls`), `hashicorp/helm` `~> 3.2.0` managing Plane 1 `Cilium 1.20.5` (WireGuard East-West encryption + Gateway API) and `ArgoCD 10.20.6` (`v3.6.4`) strictly in `main.tf` per [ADR-0010](../../docs/adr/0010-plane-1-remote-state-and-hardware-consolidation.md).
 * **State Backend:** GitLab-managed HTTP Remote State Backend (`homelab-bootstrap`) with distributed HTTP state locking (`POST /lock`, `DELETE /lock`).
 * **Zero-Token-in-Git:** Backend credentials and project variables are managed via local `.env` (git-ignored) and initialized via `./init-state.sh`. Plaintext state containing Talos PKI machine secrets is persisted securely in GitLab.
 
 ### Hardware Configuration Exceptions
 Talos implicit network configurations are overridden via `config_patches` to ensure high-availability routing and stable DHCP leases.
 * **Control Node (HP Compaq Pro 6300 SFF):** The Intel 82579LM Gigabit Network Connection requires explicit binding to `eno1`. The Layer 2 VIP (`10.10.10.10`) is attached to this interface. 
-* **Explicit TALOS Linux Version & Sidero Image Factory Schematics:**
-  To guarantee support for bare-metal hardware and downstream storage primitives (Longhorn), images must be generated via the [Sidero Image Factory](https://factory.talos.dev/) with explicit system extensions:
+* **Explicit Talos Linux Version & Declarative Sidero Image Factory Schematics:**
+  System extensions and installer images are generated declaratively via `talos_image_factory_schematic` and `data.talos_image_factory_urls` in `main.tf` (`talos_upgrade_version = "v1.14.6"`, `kubernetes_version = "1.36.1"`, PKI contract `talos_version = "v1.13.7"`):
   * **Control Plane (`controlplane-1` — HP Compaq Pro 6300 SFF):**
     * **Extensions:** `siderolabs/iscsi-tools`, `siderolabs/util-linux-tools`
-    * **Schematic ID:** `613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245`
-    * **Talos Version:** `v1.13.7` (Architecture: `amd64`, Boot: `metal-amd64`)
-    * **Installer Image:** `factory.talos.dev/installer/613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245:v1.13.7`
-    * **Direct ISO Download:** `https://factory.talos.dev/image/613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245/v1.13.7/metal-amd64.iso`
+    * **Active OS / Kernel:** Talos `v1.14.6` (`6.18.63-talos`, `containerd://2.3.7`, Kubernetes `v1.36.1`)
   * **Workers (`worker-1` — HP Pavilion 590 & `worker-2` — Lenovo ideacenter 310S):**
     * **Extensions:** `siderolabs/realtek-firmware` (for `RTL8111/8168` `r8169`), `siderolabs/iscsi-tools`, `siderolabs/util-linux-tools`
-    * **Schematic ID:** `71405e3fe611adf767ae6e03aa4bf7535f53b8f7abbdc24a466b65d06af43a09`
-    * **Talos Version:** `v1.13.7` (Architecture: `amd64`, Boot: `metal-amd64`)
-    * **Installer Image:** `factory.talos.dev/installer/71405e3fe611adf767ae6e03aa4bf7535f53b8f7abbdc24a466b65d06af43a09:v1.13.7`
-    * **Direct ISO Download:** `https://factory.talos.dev/image/71405e3fe611adf767ae6e03aa4bf7535f53b8f7abbdc24a466b65d06af43a09/v1.13.7/metal-amd64.iso`
+    * **Active OS / Kernel:** Talos `v1.14.6` (`6.18.63-talos`, `containerd://2.3.7`, Kubernetes `v1.36.1`)
+    * **Upgrade Guardrail:** `drain_on_upgrade = false` on `talos_machine.workers` prevents single-replica PDB deadlocks during rolling upgrades; roll nodes sequentially (`-target`) with Longhorn `ROBUSTNESS=healthy` gates between reboots.
 * **Establishing Kube-VIP:** To attach the Layer 2 VIP to the control plane's network interface, we added the `vip = {ip = "10.10.10.10"}` within the network portion of the `config_patches` block.  
   * See ADR-0003 for more information on this decision to use the Talos native layer 2 VIP.
 

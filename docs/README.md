@@ -38,7 +38,7 @@ Documentation and configurations are organized by functional layers to isolate f
 - **[Object Storage Foundation (SeaweedFS S3)](./architecture/07-object-storage-foundation.md)**: Modular FOSS S3 object storage (`Apache-2.0`), multi-identity ESO IAM, and `https://s3.lab.nkester.com` SigV4 routing.
 - **[External Secrets Management](./architecture/06-external-secrets-integration.md)**: Integration with GitLab CI/CD Variables via External Secrets Operator.
 - **[Serverless Execution (Knative)](./architecture/08-serverless-execution.md)**: Scale-to-zero FaaS control plane, Kourier gateway, and Argo Workflows triggers.
-- **[Ingress, TLS & Cloud DNS Edge](./architecture/09-ingress-and-tls.md)**: Automated Let's Encrypt wildcard TLS (`*.lab.nkester.com`) via GCP Cloud DNS subzone delegation and North-South HTTPS routing.
+- **[Gateway API, WireGuard TLS & Cloud DNS Edge](./architecture/09-ingress-and-tls.md)**: Automated Let's Encrypt wildcard TLS (`*.lab.nkester.com`), Cilium Gateway API (`10.10.10.18`), WireGuard East-West encryption, and the `stakater/Forecastle` launchpad (`https://lab.nkester.com`).
 
 ### Layer IV: Workload Layer
 *Focus: Analytic applications and data persistence.*

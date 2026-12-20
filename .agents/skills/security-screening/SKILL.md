@@ -41,6 +41,8 @@ Inspect `git status -sb`, `git log` on the active feature branch against its par
 ### 5. IaC & GitOps State Safety
 - Verify OpenTofu `init-state.sh` scripts unconditionally hard-pin `STATE_NAME` after sourcing `.env` (preventing cross-state destruction).
 - Verify ArgoCD `Application` `prune` settings cannot accidentally destroy stateful PVCs/data planes, and confirm automation/job scripts enforce `set -euo pipefail` (or `set -eu` for POSIX `sh`).
+- **Cascade-Delete Blast Radius:** For every `Application` that owns `CustomResourceDefinition`s, trace what a single `git rm` of its manifest would garbage-collect (CRD deletion removes every Custom Resource of that kind cluster-wide). Require `prune: false`, no `resources-finalizer.argocd.argoproj.io`, and `argocd.argoproj.io/sync-options: Prune=false,Delete=false` on the CRDs.
+- **Plan-to-Implementation Drift:** Confirm every *Critical ABW Discovery* in the feature's implementation plan was implemented or explicitly deferred.
 
 ## 6. Structured Output Report & Closeout Gate
 
@@ -50,3 +52,6 @@ Present a concise table sorted by severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`,
 | :--- | :--- | :--- | :--- | :--- |
 
 - **Gate Rule:** Any `CRITICAL` or `HIGH` (`FAIL`) finding **blocks feature closeout**. Propose the exact declarative GitOps/IaC remediation and re-verify before allowing `/retrospective` to mark the feature `Done`.
+- **Remediation Invariant Check:** Before recommending any remediation option, verify it complies with `.agents/rules/homelab-core.md` (especially Invariant #2 — no imperative `kubectl` mutation outside a user-approved `BREAK-GLASS`). Never recommend a non-compliant option as the preferred path.
+- **Evidence-Calibrated Severity:** Base severity on verified behavior (live read-only checks or upstream source), not assumed worst cases; state explicitly when a claim is unverified.
+- **Second-Model Review:** When the report contains any `HIGH`/`CRITICAL` finding or proposes a CLI-side remediation, recommend the user obtain an independent review from the other Auditor model (Gemini 4 Carbon ↔ Claude Opus) before Builder implements remediations.

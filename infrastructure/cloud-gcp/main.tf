@@ -85,6 +85,18 @@ resource "google_dns_managed_zone" "lab" {
   depends_on = [time_sleep.wait_for_apis]
 }
 
+# Zone-apex A record mapping lab.nkester.com directly to the private RFC 1918
+# Cilium L2 Gateway VIP (10.10.10.18) for the LAN-only Forecastle launchpad
+# (RFC 4592: wildcard *.lab.nkester.com. does not match the zone apex).
+resource "google_dns_record_set" "lab_apex" {
+  provider     = google.quota
+  name         = var.dns_domain
+  managed_zone = google_dns_managed_zone.lab.name
+  type         = "A"
+  ttl          = 300
+  rrdatas      = [var.ingress_vip]
+}
+
 # Wildcard A record mapping *.lab.nkester.com to the private RFC 1918 Cilium L2
 # Ingress VIP (10.10.10.18), enabling zero-config resolution across VLAN 1 Wi-Fi
 # (including mobile DoH / Private DNS clients) and VLAN 10 Ethernet while

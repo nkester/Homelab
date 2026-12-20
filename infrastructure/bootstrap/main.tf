@@ -5,7 +5,7 @@ terraform {
   required_providers {
     talos = {
       source  = "siderolabs/talos"
-      version = "0.12.0-alpha.5"
+      version = "0.12.0"
     }
     time = {
       source  = "hashicorp/time"
@@ -36,15 +36,61 @@ data "talos_client_configuration" "this" {
 }
 
 # ==============================================================================
+# Sidero Image Factory Schematics (Declarative Hardware Extensions — Talos v1.14+)
+# ==============================================================================
+
+resource "talos_image_factory_schematic" "controlplane" {
+  schematic = yamlencode({
+    customization = {
+      systemExtensions = {
+        officialExtensions = [
+          "siderolabs/iscsi-tools",
+          "siderolabs/util-linux-tools",
+        ]
+      }
+    }
+  })
+}
+
+data "talos_image_factory_urls" "controlplane" {
+  talos_version = var.talos_upgrade_version
+  schematic_id  = talos_image_factory_schematic.controlplane.id
+  platform      = "metal"
+  architecture  = "amd64"
+}
+
+resource "talos_image_factory_schematic" "worker" {
+  schematic = yamlencode({
+    customization = {
+      systemExtensions = {
+        officialExtensions = [
+          "siderolabs/realtek-firmware",
+          "siderolabs/iscsi-tools",
+          "siderolabs/util-linux-tools",
+        ]
+      }
+    }
+  })
+}
+
+data "talos_image_factory_urls" "worker" {
+  talos_version = var.talos_upgrade_version
+  schematic_id  = talos_image_factory_schematic.worker.id
+  platform      = "metal"
+  architecture  = "amd64"
+}
+
+# ==============================================================================
 # Control Plane Node: HP Compaq Pro 6300 SFF (10.10.10.51 / VIP 10.10.10.10)
 # ==============================================================================
 
 data "talos_machine_configuration" "controlplane" {
-  cluster_name     = var.cluster_name
-  cluster_endpoint = "https://${var.cluster_vip}:6443"
-  machine_type     = "controlplane"
-  machine_secrets  = talos_machine_secrets.this.machine_secrets
-  talos_version    = var.talos_version
+  cluster_name       = var.cluster_name
+  cluster_endpoint   = "https://${var.cluster_vip}:6443"
+  machine_type       = "controlplane"
+  machine_secrets    = talos_machine_secrets.this.machine_secrets
+  talos_version      = var.talos_version
+  kubernetes_version = var.kubernetes_version
 
   config_patches = concat(
     [
@@ -56,13 +102,21 @@ data "talos_machine_configuration" "controlplane" {
               name = "none"
             }
           }
-          extraManifests  = []
+          # Bootstrap CRDs applied on clean DR cluster creation before helm_release.cilium
+          # and helm_release.argocd execute; Day-2 ownership is managed via ArgoCD Wave -1
+          # (gateway-api-crds & argocd-crds with ServerSideApply=true).
+          extraManifests = [
+            "https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.1/standard-install.yaml",
+            "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/crds/application-crd.yaml",
+            "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/crds/applicationset-crd.yaml",
+            "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/crds/appproject-crd.yaml",
+          ]
           inlineManifests = []
         }
         machine = {
           install = {
             disk  = var.control_plane.install_disk
-            image = var.control_plane.installer_image
+            image = data.talos_image_factory_urls.controlplane.urls.installer
           }
           kubelet = {
             nodeIP = {
@@ -122,14 +176,17 @@ data "talos_machine_configuration" "controlplane" {
   )
 }
 
-resource "talos_machine_configuration_apply" "controlplane" {
-  client_configuration        = talos_machine_secrets.this.client_configuration
-  machine_configuration_input = data.talos_machine_configuration.controlplane.machine_configuration
-  node                        = var.control_plane.ip
+resource "talos_machine" "controlplane" {
+  client_configuration  = talos_machine_secrets.this.client_configuration
+  machine_configuration = data.talos_machine_configuration.controlplane.machine_configuration
+  node                  = var.control_plane.ip
+  image                 = data.talos_image_factory_urls.controlplane.urls.installer
+  # Avoid circular dependency with talos_cluster_kubeconfig.this on single-node control plane
+  drain_on_upgrade = false
 }
 
 resource "time_sleep" "wait_for_reboot" {
-  depends_on      = [talos_machine_configuration_apply.controlplane]
+  depends_on      = [talos_machine.controlplane]
   create_duration = "120s"
 }
 
@@ -153,11 +210,12 @@ output "talosconfig" {
 data "talos_machine_configuration" "workers" {
   for_each = var.worker_nodes
 
-  cluster_name     = var.cluster_name
-  cluster_endpoint = "https://${var.cluster_vip}:6443"
-  machine_type     = "worker"
-  machine_secrets  = talos_machine_secrets.this.machine_secrets
-  talos_version    = var.talos_version
+  cluster_name       = var.cluster_name
+  cluster_endpoint   = "https://${var.cluster_vip}:6443"
+  machine_type       = "worker"
+  machine_secrets    = talos_machine_secrets.this.machine_secrets
+  talos_version      = var.talos_version
+  kubernetes_version = var.kubernetes_version
 
   config_patches = concat(
     [
@@ -172,7 +230,7 @@ data "talos_machine_configuration" "workers" {
         machine = {
           install = {
             disk  = each.value.install_disk
-            image = each.value.installer_image
+            image = data.talos_image_factory_urls.worker.urls.installer
           }
           kubelet = {
             nodeIP = {
@@ -229,12 +287,17 @@ data "talos_machine_configuration" "workers" {
   )
 }
 
-resource "talos_machine_configuration_apply" "workers" {
+resource "talos_machine" "workers" {
   for_each = var.worker_nodes
 
-  client_configuration        = talos_machine_secrets.this.client_configuration
-  machine_configuration_input = data.talos_machine_configuration.workers[each.key].machine_configuration
-  node                        = each.value.ip
+  client_configuration  = talos_machine_secrets.this.client_configuration
+  machine_configuration = data.talos_machine_configuration.workers[each.key].machine_configuration
+  node                  = each.value.ip
+  image                 = data.talos_image_factory_urls.worker.urls.installer
+  # Single-replica platform PDBs (e.g., Knative Kourier, Longhorn instance-manager) block
+  # automated API drain evictions; sequential per-node upgrades with Longhorn health gates
+  # protect 2-replica block quorum during the ~60s reboot window.
+  drain_on_upgrade = false
 
   depends_on = [talos_machine_bootstrap.this]
 }
@@ -252,7 +315,7 @@ resource "talos_cluster_kubeconfig" "this" {
 # Stage 1 Health Gate (Pre-CNI): Wait for Talos OS daemons (etcd, kubelet, machined)
 # and the API server (:6443) to come online before Helm connects to install Cilium.
 data "talos_cluster_health" "pre_cni" {
-  depends_on             = [talos_cluster_kubeconfig.this, talos_machine_configuration_apply.workers]
+  depends_on             = [talos_cluster_kubeconfig.this, talos_machine.workers]
   client_configuration   = talos_machine_secrets.this.client_configuration
   control_plane_nodes    = [var.control_plane.ip]
   worker_nodes           = [for k, v in var.worker_nodes : v.ip]
@@ -278,7 +341,7 @@ resource "helm_release" "cilium" {
   name             = "cilium"
   repository       = "https://helm.cilium.io"
   chart            = "cilium"
-  version          = "1.15.5"
+  version          = "1.20.5"
   namespace        = "kube-system"
   create_namespace = false
   cleanup_on_fail  = true
@@ -301,6 +364,33 @@ resource "helm_release" "cilium" {
     routingMode: native
     autoDirectNodeRoutes: true
     ipv4NativeRoutingCIDR: "10.244.0.0/16"
+
+    # Gateway API (ADR-0012 / Feature 4.4 — requires vendored v1.6.1 CRDs)
+    gatewayAPI:
+      enabled: true
+
+    # Transparent East-West Pod-to-Pod WireGuard Encryption (Talos in-kernel CONFIG_WIREGUARD)
+    encryption:
+      enabled: true
+      type: wireguard
+      nodeEncryption: false
+
+    # Standalone Cilium Envoy DaemonSet (LoadBalancer mode, bounded RAM for 8-20GB nodes)
+    envoy:
+      enabled: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+      securityContext:
+        capabilities:
+          keepCapNetBindService: true
+          envoy:
+            - NET_ADMIN
+            - SYS_ADMIN
+
     hubble:
       enabled: true
       relay:
@@ -353,7 +443,7 @@ resource "helm_release" "cilium" {
 # Stage 2 Health Gate (Post-CNI): Wait for Cilium CNI to initialize, all configured
 # nodes to report Ready, and all kube-system pods (including CoreDNS) to become Ready.
 data "talos_cluster_health" "post_cni" {
-  depends_on             = [helm_release.cilium, talos_machine_configuration_apply.workers]
+  depends_on             = [helm_release.cilium, talos_machine.workers]
   client_configuration   = talos_machine_secrets.this.client_configuration
   control_plane_nodes    = [var.control_plane.ip]
   worker_nodes           = [for k, v in var.worker_nodes : v.ip]
@@ -371,7 +461,7 @@ resource "helm_release" "argocd" {
   name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"
   chart            = "argo-cd"
-  version          = "6.7.18"
+  version          = "10.20.6"
   namespace        = "argocd"
   create_namespace = true
   cleanup_on_fail  = true

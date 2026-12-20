@@ -14,12 +14,12 @@ spec:
       "io.kubernetes.service.namespace": "knative-serving"
       "io.kubernetes.service.name": "kourier"
 ---
-# Dedicated 1-IP pool deterministically pinning NGINX Ingress to 10.10.10.18
-# (matching *.lab.nkester.com in Google Cloud DNS).
+# Dedicated 1-IP pool deterministically pinning Cilium Gateway API to 10.10.10.18
+# (matching lab.nkester.com and *.lab.nkester.com in Google Cloud DNS).
 apiVersion: "cilium.io/v2alpha1"
 kind: CiliumLoadBalancerIPPool
 metadata:
-  name: "ingress-nginx-lb-pool"
+  name: "gateway-lb-pool"
   namespace: kube-system
 spec:
   blocks:
@@ -27,12 +27,11 @@ spec:
       stop: "10.10.10.18"
   serviceSelector:
     matchLabels:
-      "io.kubernetes.service.namespace": "ingress-nginx"
-      "io.kubernetes.service.name": "ingress-nginx-controller"
+      "io.kubernetes.service.namespace": "gateway-system"
+      "io.kubernetes.service.name": "cilium-gateway-homelab-gateway"
 ---
 # Unallocated shared LoadBalancer pool (10.10.10.19 - 10.10.10.25) for future
-# services (including Feature 4.4 Cilium Gateway API parallel cutover),
-# isolated from ER605 VLAN 10 DHCP pool (10.10.10.30 - 10.10.10.99).
+# services, isolated from ER605 VLAN 10 DHCP pool (10.10.10.30 - 10.10.10.99).
 apiVersion: "cilium.io/v2alpha1"
 kind: CiliumLoadBalancerIPPool
 metadata:
@@ -48,7 +47,7 @@ spec:
         operator: NotIn
         values:
           - "knative-serving"
-          - "ingress-nginx"
+          - "gateway-system"
 ---
 apiVersion: "cilium.io/v2alpha1"
 kind: CiliumL2AnnouncementPolicy

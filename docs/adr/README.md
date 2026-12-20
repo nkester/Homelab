@@ -21,5 +21,6 @@ Scope: Historical records of pivot points.
 | [ADR-0009](./0009-serverless-knative-ingress.md) | Serverless Execution & Ingress Strategy (Knative + Kourier vs NGINX) | Accepted (Amended by ADR-0012) | 2026-08-25 |
 | [ADR-0010](./0010-plane-1-remote-state-and-hardware-consolidation.md) | Plane 1 Remote State and Hardware Consolidation | Accepted | 2026-11-15 |
 | [ADR-0011](./0011-minio-foss-deprecation-and-s3-migration-strategy.md) | MinIO FOSS Deprecation and Strategic S3 Migration Path | Accepted (Fulfilled by ADR-0013) | 2026-11-15 |
-| [ADR-0012](./0012-ingress-tls-and-nginx-retirement.md) | Hybrid Cloud DNS-01 Wildcard TLS Strategy & Ingress NGINX Retirement Plan | Accepted | 2026-11-29 |
+| [ADR-0012](./0012-ingress-tls-and-nginx-retirement.md) | Hybrid Cloud DNS-01 Wildcard TLS Strategy & Ingress NGINX Retirement Plan | Accepted (Fulfilled by ADR-0014) | 2026-11-29 |
 | [ADR-0013](./0013-seaweedfs-s3-architecture.md) | SeaweedFS Modular FOSS S3 Object Storage Architecture | Accepted | 2026-12-03 |
+| [ADR-0014](./0014-cilium-gateway-api-wireguard-and-forecastle-portal.md) | Cilium Gateway API Cutover, WireGuard East-West Encryption & Forecastle Launchpad | Accepted | 2026-12-09 |

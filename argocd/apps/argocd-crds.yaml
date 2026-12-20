@@ -1,30 +1,30 @@
+# Sync Wave -1: Vendored ArgoCD v3.6.4 CRDs managed via Server-Side Apply (Option 1B).
+# Keeps prune: false so CRDs are never accidentally removed; clean DR rebuilds bootstrap
+# the identical v3.6.4 CRD URLs via Talos cluster.extraManifests in infrastructure/bootstrap/main.tf.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: knative-test-service
+  name: argocd-crds
   namespace: argocd
   labels:
     app.kubernetes.io/part-of: homelab
-    platform.homelab/layer: serverless
-    platform.homelab/category: test
+    platform.homelab/layer: gitops
+    platform.homelab/category: crds
   annotations:
-    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-wave: "-1"
     argocd.argoproj.io/compare-options: ServerSideDiff=true
-  finalizers:
-    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
   source:
     repoURL: 'https://github.com/nkester/homelab.git'
     targetRevision: argocd-deploy
-    path: infrastructure/serverless/knative/test-service
+    path: argocd/crds
   destination:
     server: 'https://kubernetes.default.svc'
-    namespace: default
+    namespace: argocd
   syncPolicy:
     automated:
-      prune: true
+      prune: false
       selfHeal: true
     syncOptions:
-      - CreateNamespace=true
       - ServerSideApply=true
