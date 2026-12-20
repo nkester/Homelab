@@ -21,7 +21,7 @@ During **Feature 4.4 (`Platform Lifecycle & Version Debt Remediation`)**, the ba
    * Stage and validate `homelab-gateway` on `10.10.10.19` before atomically swapping `10.10.10.18` (`gateway-lb-pool`) and decommissioning `ingress-nginx` and all legacy `Ingress` manifests.
 
 2. **Cilium WireGuard Transparent East-West Pod Encryption:**
-   * Enable `encryption: { enabled: true, type: wireguard, nodeEncryption: false }` in `helm_release.cilium` (`1.20.5`), establishing a 3-node WireGuard mesh (`cilium_wg0`, `2` peers per node) that transparently encrypts all cross-node pod-to-pod traffic (Envoy → backends, Longhorn replication, Argo Workflows → SeaweedFS S3, and Knative Activator → user pods) at the kernel eBPF datapath layer.
+   * Enable `encryption: { enabled: true, type: wireguard, nodeEncryption: false }` in `helm_release.cilium` (`1.20.5`), establishing a 3-node WireGuard mesh (`cilium_wg0`, `2` peers per node) that transparently encrypts all cross-node **pod-to-pod** traffic (Longhorn replication, Argo Workflows → SeaweedFS S3, and Knative Activator → user pods) at the kernel eBPF datapath layer. Because `cilium-envoy` runs with `hostNetwork: true` and `nodeEncryption` remains `false` (preserving control-plane stability), Gateway → backend hops traverse VLAN 10 plaintext until internal service TLS/mTLS is introduced in **Feature 5.4**.
 
 3. **Zero-Credential LAN Launchpad via `stakater/Forecastle` (`Apache-2.0`) at `https://lab.nkester.com`:**
    * Publish apex `A` record `lab.nkester.com. -> 10.10.10.18` in `infrastructure/cloud-gcp/main.tf` (`homelab-cloud-gcp` state).

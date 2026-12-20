@@ -6,7 +6,7 @@ This directory serves as the root controller layer for cluster lifecycle managem
 
 ## Directory Component Index
 
-* **[kustomization.yaml](./kustomization.yaml)**: Declarative Kustomize manifest that pulls the official upstream High Availability (HA) ArgoCD v2.11.3 base manifests and applies `root-app.yaml` in the `argocd` namespace.
+* **[crds](./crds)**: Vendored official ArgoCD `v3.6.4` CRDs (`application-crd.yaml`, `applicationset-crd.yaml`, `appproject-crd.yaml`) reconciled via Wave `-1` `argocd-crds` (`ServerSideApply=true`, `prune: false`). Plane 1 ArgoCD controller/server pods (`argo-cd` Helm chart `10.20.6` / `v3.6.4`) are bootstrapped by `infrastructure/bootstrap/main.tf` with the identical CRD URLs registered in Talos `cluster.extraManifests` for clean DR rebuilds.
 * **[root-app.yaml](./root-app.yaml)**: The primary App-of-Apps `Application` CRD. It establishes automated GitOps synchronization targeting the `argocd/apps/` directory in this repository.
 * **[apps](./apps)**: Directory containing individual child `Application` CRD manifests (e.g., Argo Workflows, Longhorn, CloudNativePG) automatically reconciled by `root-app.yaml`.
 

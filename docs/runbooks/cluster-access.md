@@ -51,9 +51,9 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
 * **Namespace:** `argo-workflows` | **Backend Service:** `svc/argo-workflows-server` (`2746/TCP`, plain HTTP behind Gateway TLS + Cilium WireGuard E-W)
 
 ### Interactive UI Login (1-Hour Ephemeral Operator Token)
-Mint a short-lived token for `ServiceAccount/argo-workflows-server` and paste the **entire output including the `Bearer ` prefix** into the UI login box at `https://workflows.lab.nkester.com`:
+Mint a short-lived token for the least-privilege `ServiceAccount/argo-operator` (read/submit workflows, pod logs, and events; zero `secrets` access) and paste the **entire output including the `Bearer ` prefix** into the UI login box at `https://workflows.lab.nkester.com`:
 ```bash
-printf 'Bearer %s\n' "$(kubectl create token argo-workflows-server -n argo-workflows --duration=1h)"
+printf 'Bearer %s\n' "$(kubectl create token argo-operator -n argo-workflows --duration=1h)"
 ```
 
 ### CI/CD Submitter Token (`gitlab-ci-runner`)

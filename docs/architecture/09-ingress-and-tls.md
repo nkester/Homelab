@@ -70,7 +70,7 @@ flowchart TD
 
 * **Zero Inbound WAN Exposure:** ACME `DNS-01` proves domain control via short-lived `_acme-challenge` TXT records in GCP Cloud DNS; zero port-forwarding (`80`/`443`) exists on the Verizon ONT or ER605 WAN interface.
 * **Hostname-Hijack Prevention (`from: Same` + `ReferenceGrant`):** Workload namespaces cannot attach routes to `Gateway/homelab-gateway`. Cross-namespace backend routing is permitted exclusively to exact named Services listed in each backend namespace's `ReferenceGrant`.
-* **East-West Encryption:** Cilium WireGuard (`cilium_wg0`) transparently encrypts all cross-node pod traffic across VLAN 10.
+* **East-West Encryption:** Cilium WireGuard (`cilium_wg0`, `nodeEncryption: false`) transparently encrypts all cross-node **pod-to-pod** traffic across VLAN 10 (Longhorn replication, Argo Workflows → SeaweedFS S3, Knative Activator → user pods). Host-networked `cilium-envoy` → backend hops traverse VLAN 10 plaintext pending internal service TLS/mTLS in **Feature 5.4**.
 * **Interim LAN Risk & Feature 5.5 Roadmap:** `longhorn.lab.nkester.com` and `lab.nkester.com` rely on RFC 1918 LAN isolation until **Feature 5.5 (`Gateway Authentication & Identity Proxy`)** adds native Cilium Gateway API `ExternalAuth` (`GEP-1494`).
 * **Zero-Token-in-Git:** The GCP Service Account key flows from encrypted OpenTofu state → Masked GitLab CI/CD Variable (`GCP_CLOUDDNS_SA_KEY`) → ESO `v1` `ExternalSecret` (`decodingStrategy: Base64`).
 
