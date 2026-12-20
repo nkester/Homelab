@@ -102,7 +102,15 @@ data "talos_machine_configuration" "controlplane" {
               name = "none"
             }
           }
-          extraManifests  = []
+          # Bootstrap CRDs applied on clean DR cluster creation before helm_release.cilium
+          # and helm_release.argocd execute; Day-2 ownership is managed via ArgoCD Wave -1
+          # (gateway-api-crds & argocd-crds with ServerSideApply=true).
+          extraManifests = [
+            "https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.1/standard-install.yaml",
+            "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/crds/application-crd.yaml",
+            "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/crds/applicationset-crd.yaml",
+            "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/crds/appproject-crd.yaml",
+          ]
           inlineManifests = []
         }
         machine = {

@@ -12,37 +12,63 @@ spec:
       - name: branch
         value: "main"
   templates:
-  - name: main-dag
-    dag:
-      tasks:
-      - name: task-a
-        template: echo-step
-        arguments:
-          parameters: [{name: message, value: "Step A: Initializing pipeline for commit {{workflow.parameters.commit_sha}} on branch {{workflow.parameters.branch}}"}]
-      
-      - name: task-b
-        dependencies: [task-a]
-        template: echo-step
-        arguments:
-          parameters: [{name: message, value: "Step B: Parallel processing branch 1"}]
+    - name: main-dag
+      dag:
+        tasks:
+          - name: task-a
+            template: echo-step
+            arguments:
+              parameters:
+                - name: message
+                  value: "Step A: Initializing pipeline for commit {{workflow.parameters.commit_sha}} on branch {{workflow.parameters.branch}}"
+          - name: task-b
+            dependencies: [task-a]
+            template: echo-step
+            arguments:
+              parameters:
+                - name: message
+                  value: "Step B: Parallel processing branch 1"
+          - name: task-c
+            dependencies: [task-a]
+            template: echo-step
+            arguments:
+              parameters:
+                - name: message
+                  value: "Step C: Parallel processing branch 2"
+          - name: task-d
+            dependencies: [task-b, task-c]
+            template: echo-step
+            arguments:
+              parameters:
+                - name: message
+                  value: "Step D: Aggregating DAG outputs successfully"
 
-      - name: task-c
-        dependencies: [task-a]
-        template: echo-step
-        arguments:
-          parameters: [{name: message, value: "Step C: Parallel processing branch 2"}]
-
-      - name: task-d
-        dependencies: [task-b, task-c]
-        template: echo-step
-        arguments:
-          parameters: [{name: message, value: "Step D: Aggregating DAG outputs successfully"}]
-
-  - name: echo-step
-    inputs:
-      parameters:
-      - name: message
-    container:
-      image: alpine:3.19
-      command: [sh, -c]
-      args: ["echo '{{inputs.parameters.message}}'"]
+    - name: echo-step
+      inputs:
+        parameters:
+          - name: message
+      container:
+        image: alpine:3.21
+        command: ["/bin/sh", "-eu", "-c"]
+        args:
+          - 'printf "%s\n" "${MESSAGE}"'
+        env:
+          - name: MESSAGE
+            value: "{{inputs.parameters.message}}"
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
