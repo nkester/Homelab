@@ -2,6 +2,8 @@
 # Upstream source: https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/crds/
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-options: Prune=false,Delete=false
 resources:
   - application-crd.yaml
   - applicationset-crd.yaml
