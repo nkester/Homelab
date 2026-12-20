@@ -1,0 +1,18 @@
+apiVersion: operator.knative.dev/v1beta1
+kind: KnativeServing
+metadata:
+  name: knative-serving
+  namespace: knative-serving
+spec:
+  version: "1.24"
+  ingress:
+    kourier:
+      enabled: true
+  config:
+    network:
+      ingress-class: "kourier.ingress.networking.knative.dev"
+      # Single-label <svc>-<ns> prefix ensures forward compatibility with
+      # X.509 wildcard TLS certificates (*.fn.lab.nkester.com) in Feature 4.4.
+      domain-template: "{{.Name}}-{{.Namespace}}.{{.Domain}}"
+    domain:
+      fn.lab.nkester.com: ""

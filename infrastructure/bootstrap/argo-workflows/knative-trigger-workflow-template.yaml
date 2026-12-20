@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: knative-event-trigger
+  namespace: argo-workflows
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: serverless
+    platform.homelab/category: event-trigger
+spec:
+  entrypoint: trigger-serverless-dag
+  arguments:
+    parameters:
+      # Caller must supply a cluster-internal Knative DNS target (e.g. http://<svc>.<ns>.svc.cluster.local)
+      - name: target_url
+        value: ""
+  templates:
+    - name: trigger-serverless-dag
+      dag:
+        tasks:
+          - name: invoke-knative-function
+            template: http-trigger-step
+            arguments:
+              parameters:
+                - name: target_url
+                  value: "{{workflow.parameters.target_url}}"
+
+    - name: http-trigger-step
+      inputs:
+        parameters:
+          - name: target_url
+      container:
+        # curlimages/curl uses Alpine BusyBox sh (UID 100); pass target_url via env to prevent shell injection
+        image: curlimages/curl:8.11.1
+        command: ["/bin/sh", "-eu", "-c"]
+        args:
+          - |
+            : "${TARGET_URL:?ERROR: target_url parameter is required}"
+            printf 'Dispatching event trigger to Knative Service: %s\n' "${TARGET_URL}"
+            RESPONSE="$(curl -fsS --max-time 30 -w "\nHTTP_STATUS:%{http_code}" "${TARGET_URL}")"
+            printf '%s\n' "${RESPONSE}"
+        env:
+          - name: TARGET_URL
+            value: "{{inputs.parameters.target_url}}"
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 100
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi

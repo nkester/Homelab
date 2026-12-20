@@ -1,3 +1,7 @@
+# The "What" - System State 
+
+ It describes the system as it exists right now. If you handed your laptop to another engineer, this is where they would look to understand how to interact with the lab.
+
 # The "How" - System Intent
 
 This is the Blueprint. It describes the logical and theoretical design of the system, often independent of the specific hardware used.
@@ -30,14 +34,14 @@ graph TD
     subgraph L2 [Layer II: Logical Network & Provisioning]
         Talos[Talos Linux]
         Cilium[Cilium CNI]
-        VIP[kube-vip]
+        VIP[Talos L2 VIP & Cilium LB-IPAM]
     end
 
     subgraph L1 [Layer I: Physical Infrastructure]
         ER605[ER605 Router]
-        HP[HP Control Node]
-        W01[Lenovo Worker 01]
-        W02[Dell Worker 02]
+        HP[HP 6300 Control Node]
+        W01[HP 590 Worker 01]
+        W02[Lenovo 310S Worker 02]
     end
 
     %% Connectivity
@@ -55,11 +59,14 @@ graph TD
 
 ## 3. Blueprint Index
 
-Each component in the cluster must have a corresponding blueprint following the standard `./00-template.md`.
-
 | Component | Layer | Status | Document |
 | :--- | :--- | :--- | :--- |
-| Physical Networking | Layer I | Planned | [01-physical-network.md](./01-physical-network.md) |
-| Talos Provisioning | Layer II | Planned | [02-talos-os.md](./02-talos-os.md) |
-| Cilium CNI | Layer II | Planned | [03-cilium-security.md](./03-cilium-security.md) |
-| Longhorn Storage | Layer III | Planned | [04-longhorn-storage.md](./04-longhorn-storage.md) |  
+| Physical Networking | Layer I | Complete | [01-physical-network.md](./01-physical-network.md) |
+| Talos Provisioning | Layer II | Complete | [02-talos-os.md](./02-talos-os.md) |
+| Cilium CNI | Layer II | Complete | [03-cilium-security.md](./03-cilium-security.md) |
+| GitOps & Orchestration | Layer III/IV | Complete | [04-gitops-and-orchestration.md](./04-gitops-and-orchestration.md) |
+| Longhorn Storage | Layer III | Complete | [05-distributed-storage.md](./05-distributed-storage.md) |
+| External Secrets | Layer III | Complete | [06-external-secrets-integration.md](./06-external-secrets-integration.md) |
+| Object Storage (SeaweedFS S3) | Layer III | Complete | [07-object-storage-foundation.md](./07-object-storage-foundation.md) |
+| Serverless Execution (Knative) | Layer III | Complete | [08-serverless-execution.md](./08-serverless-execution.md) |
+| Ingress, TLS & Cloud DNS Edge | Layer III | Complete | [09-ingress-and-tls.md](./09-ingress-and-tls.md) |

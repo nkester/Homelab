@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: argo-workflows
+
+resources:
+  - gitlab-runner-rbac.yaml
+  - argo-operator-rbac.yaml
+  - dag-workflow-template.yaml
+  - knative-trigger-workflow-template.yaml
+  - argo-s3-external-secret.yaml

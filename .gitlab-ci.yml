@@ -1,0 +1,58 @@
+# GitLab CI Pipeline: Declarative GitOps Static Validation & Manual Argo Workflows Dispatch
+stages:
+  - validate
+  - orchestrate
+
+variables:
+  ARGO_NAMESPACE: "argo-workflows"
+
+# Static read-only Kustomize lint (runs on GitLab SaaS runners for unprotected feature branches;
+# homelab-runner is a Protected runner restricted to protected branches).
+kustomize-validate:
+  stage: validate
+  image: alpine:3.21
+  script:
+    - set -eu
+    - apk add --no-cache kustomize >/dev/null
+    - |
+      for kfile in $(find infrastructure argocd -name kustomization.yaml | sort); do
+        dir="$(dirname "${kfile}")"
+        echo "Validating Kustomize overlay: ${dir}"
+        kustomize build "${dir}" >/dev/null
+      done
+      echo "KUSTOMIZE_VALIDATION_OK"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "argocd-deploy"'
+
+trigger-argo-dag-workflow:
+  stage: orchestrate
+  image: curlimages/curl:8.11.1
+  tags:
+    - homelab-runner
+  script:
+    - set -eu
+    - |
+      ARGO_URL="${ARGO_SERVER_URL:-https://workflows.lab.nkester.com}"
+      if [ -z "${ARGO_WORKFLOW_TOKEN:-}" ]; then
+        echo "ERROR: ARGO_WORKFLOW_TOKEN is not set in GitLab CI/CD Variables."
+        exit 1
+      fi
+      echo "Dispatching manual Argo Workflow DAG via ${ARGO_URL}..."
+      curl -fsS -X POST "${ARGO_URL}/api/v1/workflows/${ARGO_NAMESPACE}/submit" \
+        -H "Authorization: Bearer ${ARGO_WORKFLOW_TOKEN}" \
+        -H "Content-Type: application/json" \
+        -d '{
+              "resourceKind": "WorkflowTemplate",
+              "resourceName": "dag-workflow",
+              "submitOptions": {
+                "parameters": [
+                  "commit_sha='"${CI_COMMIT_SHA}"'",
+                  "branch='"${CI_COMMIT_REF_NAME}"'"
+                ]
+              }
+            }'
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "argocd-deploy"'
+      when: manual
+      allow_failure: false
