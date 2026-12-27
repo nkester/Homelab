@@ -94,4 +94,4 @@ data:
 
     limits:
       compactor_blocks_retention_period: 30d
-      max_global_series_per_user: 150000
+      max_global_series_per_user: 500000
