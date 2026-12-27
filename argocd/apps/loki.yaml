@@ -1,0 +1,155 @@
+# Sync Wave 2: Grafana Loki (22.8.0 / App 3.7.11, AGPL-3.0) in Monolithic (SingleBinary) mode
+# backed by SeaweedFS S3 (bucket: lgtm-loki, region: homelab-local, path-style) with TSDB v13
+# schema, Zero-Token-in-Git env expansion, and restricted PSA compliance.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: observability
+    platform.homelab/category: logs
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://grafana-community.github.io/helm-charts'
+    chart: loki
+    targetRevision: 22.8.0
+    helm:
+      releaseName: loki
+      values: |
+        deploymentMode: Monolithic
+
+        serviceAccount:
+          create: true
+          automountServiceAccountToken: false
+
+        loki:
+          auth_enabled: false
+          analytics:
+            reporting_enabled: false
+          commonConfig:
+            replication_factor: 1
+          schemaConfig:
+            configs:
+              - from: "2026-01-01"
+                store: tsdb
+                object_store: s3
+                schema: v13
+                index:
+                  prefix: loki_index_
+                  period: 24h
+          storage:
+            type: s3
+            bucketNames:
+              chunks: lgtm-loki
+              ruler: lgtm-loki
+              admin: lgtm-loki
+            s3:
+              endpoint: http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333
+              region: homelab-local
+              accessKeyId: "${S3_ACCESS_KEY}"
+              secretAccessKey: "${S3_SECRET_KEY}"
+              s3ForcePathStyle: true
+              insecure: true
+          limits_config:
+            retention_period: 30d
+            reject_old_samples: true
+            reject_old_samples_max_age: 168h
+          compactor:
+            retention_enabled: true
+            delete_request_store: s3
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            fsGroupChangePolicy: "OnRootMismatch"
+            seccompProfile:
+              type: RuntimeDefault
+          containerSecurityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+        singleBinary:
+          replicas: 1
+          extraArgs:
+            - "-config.expand-env=true"
+          extraEnvFrom:
+            - secretRef:
+                name: lgtm-s3-credentials
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values:
+                          - controlplane-1
+                          - worker-1
+          persistence:
+            enabled: true
+            storageClass: longhorn
+            size: 5Gi
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+
+        # Zero out distributed/scalable targets, Memcached caches, canary, and gateway
+        backend:
+          replicas: 0
+        read:
+          replicas: 0
+        write:
+          replicas: 0
+        ingester:
+          replicas: 0
+        querier:
+          replicas: 0
+        queryFrontend:
+          replicas: 0
+        queryScheduler:
+          replicas: 0
+        distributor:
+          replicas: 0
+        compactor:
+          replicas: 0
+        indexGateway:
+          replicas: 0
+        bloomCompactor:
+          replicas: 0
+        bloomGateway:
+          replicas: 0
+        chunksCache:
+          enabled: false
+        resultsCache:
+          enabled: false
+        gateway:
+          enabled: false
+        lokiCanary:
+          enabled: false
+        test:
+          enabled: false
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
