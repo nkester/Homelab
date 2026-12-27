@@ -44,6 +44,16 @@ data:
       bucket_store:
         sync_dir: /data/tsdb-sync
 
+    ruler_storage:
+      backend: s3
+      s3:
+        bucket_name: lgtm-mimir
+
+    alertmanager_storage:
+      backend: s3
+      s3:
+        bucket_name: lgtm-mimir
+
     compactor:
       data_dir: /data/compactor
       sharding_ring:
