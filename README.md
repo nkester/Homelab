@@ -172,7 +172,7 @@ Legend:
 
   🔲 Feature 5.2: Network Policies
 
-      - Enforce default-deny in-cluster CiliumNetworkPolicies, ER605 L3 inter-VLAN default-deny ACLs (VLAN 1 -> VLAN 10 with admin workstation allowlist), and operator CRD cascade-delete guardrails.
+      - Enforce default-deny in-cluster CiliumNetworkPolicies (including SeaweedFS & LGTM telemetry API isolation), ClusterSecretStore namespace allowlisting, ER605 L3 inter-VLAN default-deny ACLs (VLAN 1 -> VLAN 10 with admin workstation allowlist), and operator CRD cascade-delete guardrails.
 
   🔲 Feature 5.3: Disaster Recovery via Velero
 
