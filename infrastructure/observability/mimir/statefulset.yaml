@@ -43,6 +43,7 @@ spec:
           # Immutable linux/amd64 digest pin for OSS grafana/mimir:3.2.7 (Security Row 13)
           image: docker.io/grafana/mimir:3.2.7@sha256:6d2550b38c443e4f6b93af5b4fa675ffd6053f1415bc850cd59093f9d3f48069
           imagePullPolicy: IfNotPresent
+          workingDir: /data
           args:
             - "-target=all"
             - "-config.file=/etc/mimir/mimir.yaml"
