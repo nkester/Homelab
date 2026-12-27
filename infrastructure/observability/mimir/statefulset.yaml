@@ -15,7 +15,7 @@ spec:
   template:
     metadata:
       annotations:
-        homelab.io/config-revision: "2"
+        homelab.io/config-revision: "3"
       labels:
         app.kubernetes.io/name: mimir
         app.kubernetes.io/part-of: homelab
