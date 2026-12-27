@@ -67,6 +67,18 @@ data:
           store: inmemory
         replication_factor: 1
 
+    ruler:
+      rule_path: /data/ruler
+      ring:
+        kvstore:
+          store: inmemory
+
+    alertmanager:
+      data_dir: /data/alertmanager
+      sharding_ring:
+        kvstore:
+          store: inmemory
+
     limits:
       compactor_blocks_retention_period: 30d
       max_global_series_per_user: 150000
