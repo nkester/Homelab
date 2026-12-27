@@ -264,14 +264,16 @@ spec:
             limits:
               memory: 256Mi
 
-        # Rows 5 & 10b: Isolate host-mounting node-exporter into monitoring-agents behind kubeRBACProxy
+        # Row 5: Isolate host-mounting node-exporter into monitoring-agents.
+        # Port 9100 is already kernel-firewalled across all 3 nodes by Talos NetworkRuleConfig
+        # (Rows 3 & 10b); kubeRBACProxy is disabled to preserve arbitraryFSAccessThroughSMs.deny: true (Row 7).
         prometheus-node-exporter:
           namespaceOverride: monitoring-agents
           hostRootFsMount:
             enabled: true
             mountPropagation: None
           kubeRBACProxy:
-            enabled: true
+            enabled: false
           tolerations:
             - operator: Exists
           resources:

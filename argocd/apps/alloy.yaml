@@ -30,7 +30,7 @@ spec:
           create: true
           rules:
             - apiGroups: [""]
-              resources: ["pods", "namespaces", "nodes"]
+              resources: ["pods", "pods/log", "namespaces", "nodes"]
               verbs: ["get", "list", "watch"]
 
         controller:
@@ -39,7 +39,7 @@ spec:
           tolerations:
             - operator: Exists
           mounts:
-            varlog: true
+            varlog: false
             dockercontainers: false
 
         alloy:
@@ -68,7 +68,7 @@ spec:
           configMap:
             create: true
             content: |
-              // Discover local-node pods for /var/log/pods tailing
+              // Discover local-node pods for Kubernetes API log tailing (zero hostPath mount needed)
               discovery.kubernetes "pods" {
                 role = "pod"
                 selectors {
@@ -78,7 +78,7 @@ spec:
               }
 
               // Row 10a: Drop gitlab-runner CI build pods to prevent unmasked CI stdout secrets
-              // from persisting in Loki/S3, and map remaining pod containers to /var/log/pods paths
+              // from persisting in Loki/S3
               discovery.relabel "pod_logs" {
                 targets = discovery.kubernetes.pods.targets
 
@@ -107,22 +107,10 @@ spec:
                   source_labels = ["__meta_kubernetes_pod_node_name"]
                   target_label  = "node"
                 }
-
-                rule {
-                  source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
-                  separator     = "/"
-                  action        = "replace"
-                  replacement   = "/var/log/pods/*$1/*.log"
-                  target_label  = "__path__"
-                }
               }
 
-              local.file_match "pod_logs" {
-                path_targets = discovery.relabel.pod_logs.output
-              }
-
-              loki.source.file "pod_logs" {
-                targets    = local.file_match.pod_logs.targets
+              loki.source.kubernetes "pod_logs" {
+                targets    = discovery.relabel.pod_logs.output
                 forward_to = [loki.write.default.receiver]
               }
 
