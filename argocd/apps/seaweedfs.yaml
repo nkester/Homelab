@@ -186,6 +186,12 @@ spec:
               anonymousRead: false
             - name: argo-artifacts
               anonymousRead: false
+            - name: lgtm-loki
+              anonymousRead: false
+            - name: lgtm-tempo
+              anonymousRead: false
+            - name: lgtm-mimir
+              anonymousRead: false
           resources:
             requests:
               cpu: 50m

@@ -10,3 +10,7 @@ secrets.yaml
 **/.terraform/*
 *.tfstate.*
 *tfplan*
+
+# Cluster Backups / etcd Snapshots (Zero-Token-in-Git)
+*.snapshot
+*.db

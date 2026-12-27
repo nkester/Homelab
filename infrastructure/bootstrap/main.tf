@@ -97,6 +97,27 @@ data "talos_machine_configuration" "controlplane" {
       yamlencode({
         cluster = {
           allowSchedulingOnControlPlanes = var.control_plane.allow_scheduling
+          controllerManager = {
+            extraArgs = {
+              # Bind 0.0.0.0 so localhost:10257 static-pod probes pass while Prometheus
+              # scrapes 10.10.10.51:10257 (ingress gated by NetworkRuleConfig below).
+              bind-address = "0.0.0.0"
+            }
+          }
+          scheduler = {
+            extraArgs = {
+              # Bind 0.0.0.0 so localhost:10259 static-pod probes pass while Prometheus
+              # scrapes 10.10.10.51:10259 (ingress gated by NetworkRuleConfig below).
+              bind-address = "0.0.0.0"
+            }
+          }
+          etcd = {
+            extraArgs = {
+              # Expose read-only etcd operational metrics on 10.10.10.51:2381 alongside
+              # localhost:2381 (ingress restricted to cluster nodes/pods by NetworkRuleConfig).
+              listen-metrics-urls = "http://127.0.0.1:2381,http://${var.control_plane.ip}:2381"
+            }
+          }
           network = {
             cni = {
               name = "none"
@@ -155,6 +176,22 @@ data "talos_machine_configuration" "controlplane" {
         kind       = "HostnameConfig"
         auto       = "off"
         hostname   = var.control_plane.hostname
+      }),
+      yamlencode({
+        apiVersion = "v1alpha1"
+        kind       = "NetworkRuleConfig"
+        name       = "restrict-controlplane-metrics-ingress"
+        portSelector = {
+          ports    = [2381, 10257, 10259, 9100, 9962, 9963, 9964, 9965]
+          protocol = "tcp"
+        }
+        ingress = concat(
+          [
+            { subnet = "${var.control_plane.ip}/32" },
+            { subnet = "10.244.0.0/16" },
+          ],
+          [for k, v in var.worker_nodes : { subnet = "${v.ip}/32" }]
+        )
       })
     ],
     var.control_plane.mount_secondary_disk ? [
@@ -266,6 +303,22 @@ data "talos_machine_configuration" "workers" {
         kind       = "HostnameConfig"
         auto       = "off"
         hostname   = each.key
+      }),
+      yamlencode({
+        apiVersion = "v1alpha1"
+        kind       = "NetworkRuleConfig"
+        name       = "restrict-worker-metrics-ingress"
+        portSelector = {
+          ports    = [9100, 9962, 9963, 9964, 9965]
+          protocol = "tcp"
+        }
+        ingress = concat(
+          [
+            { subnet = "${var.control_plane.ip}/32" },
+            { subnet = "10.244.0.0/16" },
+          ],
+          [for k, v in var.worker_nodes : { subnet = "${v.ip}/32" }]
+        )
       })
     ],
     each.value.mount_secondary_disk ? [
@@ -378,6 +431,11 @@ resource "helm_release" "cilium" {
     # Standalone Cilium Envoy DaemonSet (LoadBalancer mode, bounded RAM for 8-20GB nodes)
     envoy:
       enabled: true
+      prometheus:
+        enabled: true
+        port: "9964"
+        serviceMonitor:
+          enabled: false
       resources:
         requests:
           cpu: 50m
@@ -407,8 +465,21 @@ resource "helm_release" "cilium" {
           - port-distribution
           - icmp
           - http
+    # Expose Cilium Agent & Operator Prometheus metrics ports only (Plane 2 Wave 3
+    # owns ServiceMonitors to prevent DR CRD chicken-and-egg failures before ArgoCD boots).
+    prometheus:
+      enabled: true
+      port: 9962
+      serviceMonitor:
+        enabled: false
+
     operator:
       replicas: 1
+      prometheus:
+        enabled: true
+        port: 9963
+        serviceMonitor:
+          enabled: false
 
     # Talos Linux Specific Bypasses
     cgroup:
@@ -471,8 +542,38 @@ resource "helm_release" "argocd" {
       crds = {
         install = false
       }
+      controller = {
+        metrics = {
+          enabled = true
+          serviceMonitor = {
+            enabled = false
+          }
+        }
+      }
       server = {
         extraArgs = ["--insecure"]
+        metrics = {
+          enabled = true
+          serviceMonitor = {
+            enabled = false
+          }
+        }
+      }
+      repoServer = {
+        metrics = {
+          enabled = true
+          serviceMonitor = {
+            enabled = false
+          }
+        }
+      }
+      applicationSet = {
+        metrics = {
+          enabled = true
+          serviceMonitor = {
+            enabled = false
+          }
+        }
       }
       extraObjects = [
         yamldecode(file("${path.module}/../../argocd/root-app.yaml"))
