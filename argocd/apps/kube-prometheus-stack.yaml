@@ -116,7 +116,7 @@ spec:
             scrapeConfigSelectorNilUsesHelmValues: false
             retention: 48h
             retentionSize: 8GB
-            enforcedSampleLimit: 50000
+            enforcedSampleLimit: 120000
             enforcedLabelLimit: 64
             securityContext:
               runAsNonRoot: true
