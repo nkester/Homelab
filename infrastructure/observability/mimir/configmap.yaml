@@ -37,6 +37,7 @@ data:
 
     blocks_storage:
       backend: s3
+      storage_prefix: blocks
       s3:
         bucket_name: lgtm-mimir
       tsdb:
@@ -46,11 +47,13 @@ data:
 
     ruler_storage:
       backend: s3
+      storage_prefix: ruler
       s3:
         bucket_name: lgtm-mimir
 
     alertmanager_storage:
       backend: s3
+      storage_prefix: alertmanager
       s3:
         bucket_name: lgtm-mimir
 
