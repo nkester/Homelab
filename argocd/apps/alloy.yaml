@@ -78,9 +78,15 @@ spec:
               }
 
               // Row 10a: Drop gitlab-runner CI build pods to prevent unmasked CI stdout secrets
-              // from persisting in Loki/S3
+              // from persisting in Loki/S3; drop non-Running pods to avoid tailing terminated pods
               discovery.relabel "pod_logs" {
                 targets = discovery.kubernetes.pods.targets
+
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_phase"]
+                  regex         = "Pending|Succeeded|Failed|Unknown"
+                  action        = "drop"
+                }
 
                 rule {
                   source_labels = ["__meta_kubernetes_namespace"]
