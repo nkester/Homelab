@@ -16,6 +16,9 @@ data:
     usage_stats:
       enabled: false
 
+    activity_tracker:
+      filepath: /data/metrics-activity.log
+
     server:
       http_listen_port: 8080
       grpc_listen_port: 9095
