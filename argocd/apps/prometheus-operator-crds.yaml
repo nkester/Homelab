@@ -1,0 +1,37 @@
+# Sync Wave -1: Prometheus Operator CRDs (monitoring.coreos.com/v1) via native ArgoCD Helm.
+# Enforces Core Invariant #2 CRD blast-radius protection: omits cascade deletion finalizer,
+# sets prune: false, and annotates every CRD with Prune=false,Delete=false so a single git rm
+# can never garbage-collect ServiceMonitors, PodMonitors, or PrometheusRules cluster-wide.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus-operator-crds
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: observability
+    platform.homelab/category: crds
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  source:
+    repoURL: 'https://prometheus-community.github.io/helm-charts'
+    chart: prometheus-operator-crds
+    targetRevision: 34.0.0
+    helm:
+      releaseName: prometheus-operator-crds
+      values: |
+        crds:
+          annotations:
+            argocd.argoproj.io/sync-options: "Prune=false,Delete=false"
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

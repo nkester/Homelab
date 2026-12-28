@@ -1,0 +1,32 @@
+# Sync Wave 2: Monolithic Grafana Mimir (AGPL-3.0, -target=all) backed by SeaweedFS S3
+# (bucket: lgtm-mimir, region: homelab-local). Sized for 40 GB bare-metal enclave; image
+# pinned by immutable SHA-256 digest (Feature 5.1 Decision 2 Option A / Security Row 13).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mimir
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: observability
+    platform.homelab/category: metrics
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://github.com/nkester/homelab.git'
+    targetRevision: argocd-deploy
+    path: infrastructure/observability/mimir
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

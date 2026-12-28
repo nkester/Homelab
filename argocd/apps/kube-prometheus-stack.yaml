@@ -1,0 +1,401 @@
+# Sync Wave 2: Official kube-prometheus-stack (96.11.0 / Prometheus Operator v0.96.0)
+# via native ArgoCD Helm. CRDs are managed separately in Sync Wave -1 (prometheus-operator-crds).
+# Enforces restricted PSA in namespace monitoring, isolates prometheus-node-exporter into
+# monitoring-agents (with kubeRBACProxy + Talos mountPropagation: None), strips cluster-wide
+# secrets RBAC from Grafana and KSM, and streams metrics via remoteWrite to Monolithic Mimir.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: observability
+    platform.homelab/category: metrics
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://prometheus-community.github.io/helm-charts'
+    chart: kube-prometheus-stack
+    targetRevision: 96.11.0
+    helm:
+      releaseName: kube-prometheus-stack
+      values: |
+        # CRDs owned by Sync Wave -1 prometheus-operator-crds (Core Invariant #2)
+        crds:
+          enabled: false
+
+        # Cilium runs kubeProxyReplacement: true (no kube-proxy pods exist)
+        kubeProxy:
+          enabled: false
+
+        # Talos Linux control-plane scraping (host ingress gated by Talos NetworkRuleConfig)
+        kubeEtcd:
+          enabled: true
+          endpoints:
+            - 10.10.10.51
+          service:
+            enabled: true
+            port: 2381
+            targetPort: 2381
+          serviceMonitor:
+            scheme: http
+            insecureSkipVerify: false
+
+        kubeControllerManager:
+          enabled: true
+          endpoints:
+            - 10.10.10.51
+          service:
+            enabled: true
+            port: 10257
+            targetPort: 10257
+          serviceMonitor:
+            https: true
+            insecureSkipVerify: true
+
+        kubeScheduler:
+          enabled: true
+          endpoints:
+            - 10.10.10.51
+          service:
+            enabled: true
+            port: 10259
+            targetPort: 10259
+          serviceMonitor:
+            https: true
+            insecureSkipVerify: true
+
+        prometheusOperator:
+          admissionWebhooks:
+            patch:
+              enabled: false
+            certManager:
+              enabled: true
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containerSecurityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          prometheusConfigReloader:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 64Mi
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+
+        prometheus:
+          prometheusSpec:
+            enableAdminAPI: false
+            arbitraryFSAccessThroughSMs:
+              deny: true
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            probeSelectorNilUsesHelmValues: false
+            scrapeConfigSelectorNilUsesHelmValues: false
+            retention: 48h
+            retentionSize: 8GB
+            enforcedSampleLimit: 120000
+            enforcedLabelLimit: 64
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 2000
+              fsGroup: 2000
+              fsGroupChangePolicy: "OnRootMismatch"
+              seccompProfile:
+                type: RuntimeDefault
+            containers:
+              - name: prometheus
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop:
+                      - ALL
+              - name: config-reloader
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+            affinity:
+              nodeAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    preference:
+                      matchExpressions:
+                        - key: kubernetes.io/hostname
+                          operator: In
+                          values:
+                            - controlplane-1
+                            - worker-1
+            resources:
+              requests:
+                cpu: 200m
+                memory: 768Mi
+              limits:
+                memory: 2Gi
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: longhorn
+                  accessModes:
+                    - ReadWriteOnce
+                  resources:
+                    requests:
+                      storage: 10Gi
+            remoteWrite:
+              - url: http://mimir.monitoring.svc.cluster.local:8080/api/v1/push
+                queueConfig:
+                  maxSamplesPerSend: 1000
+                  capacity: 2500
+                  maxShards: 4
+
+        alertmanager:
+          alertmanagerSpec:
+            replicas: 1
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 2000
+              fsGroup: 2000
+              fsGroupChangePolicy: "OnRootMismatch"
+              seccompProfile:
+                type: RuntimeDefault
+            containers:
+              - name: alertmanager
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+              - name: config-reloader
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL
+            resources:
+              requests:
+                cpu: 25m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+            storage:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: longhorn
+                  accessModes:
+                    - ReadWriteOnce
+                  resources:
+                    requests:
+                      storage: 2Gi
+
+        # Row 6: Omit secrets and configmaps collectors so KSM ClusterRole cannot list cluster Secrets
+        kube-state-metrics:
+          collectors:
+            - certificatesigningrequests
+            - cronjobs
+            - daemonsets
+            - deployments
+            - endpoints
+            - horizontalpodautoscalers
+            - ingresses
+            - jobs
+            - leases
+            - limitranges
+            - mutatingwebhookconfigurations
+            - namespaces
+            - networkpolicies
+            - nodes
+            - persistentvolumeclaims
+            - persistentvolumes
+            - poddisruptionbudgets
+            - pods
+            - replicasets
+            - replicationcontrollers
+            - resourcequotas
+            - services
+            - statefulsets
+            - storageclasses
+            - validatingwebhookconfigurations
+            - volumeattachments
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containerSecurityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+
+        # Row 5: Isolate host-mounting node-exporter into monitoring-agents.
+        # Port 9100 is already kernel-firewalled across all 3 nodes by Talos NetworkRuleConfig
+        # (Rows 3 & 10b); kubeRBACProxy is disabled to preserve arbitraryFSAccessThroughSMs.deny: true (Row 7).
+        prometheus-node-exporter:
+          namespaceOverride: monitoring-agents
+          hostRootFsMount:
+            enabled: true
+            mountPropagation: None
+          kubeRBACProxy:
+            enabled: false
+          tolerations:
+            - operator: Exists
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+
+        # Rows 1, 5, 9, 12: Pure OSS Grafana (AGPL-3.0), namespaced ConfigMap-only RBAC,
+        # ESO-backed credentials + signing key, zero outbound beacons, immutable datasources
+        grafana:
+          enabled: true
+          image:
+            registry: docker.io
+            repository: grafana/grafana
+          initChownData:
+            enabled: false
+          rbac:
+            create: true
+            namespaced: true
+          admin:
+            existingSecret: grafana-admin-credentials
+            userKey: admin-user
+            passwordKey: admin-password
+          envValueFrom:
+            GF_SECURITY_SECRET_KEY:
+              secretKeyRef:
+                name: grafana-admin-credentials
+                key: secret-key
+          grafana.ini:
+            server:
+              root_url: https://grafana.lab.nkester.com
+            security:
+              cookie_secure: true
+              cookie_samesite: lax
+              disable_gravatar: true
+              disable_brute_force_login_protection: false
+            auth.anonymous:
+              enabled: false
+            users:
+              allow_sign_up: false
+            analytics:
+              reporting_enabled: false
+              check_for_updates: false
+              check_for_plugin_updates: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 472
+            runAsGroup: 472
+            fsGroup: 472
+            seccompProfile:
+              type: RuntimeDefault
+          containerSecurityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          sidecar:
+            securityContext:
+              allowPrivilegeEscalation: false
+              runAsNonRoot: true
+              capabilities:
+                drop:
+                  - ALL
+              seccompProfile:
+                type: RuntimeDefault
+            dashboards:
+              enabled: true
+              searchNamespace: monitoring
+              resource: configmap
+            datasources:
+              enabled: true
+              searchNamespace: monitoring
+              resource: configmap
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          defaultDashboardsEnabled: true
+          additionalDataSources:
+            - name: Mimir
+              uid: mimir
+              type: prometheus
+              access: proxy
+              url: http://mimir.monitoring.svc.cluster.local:8080/prometheus
+              editable: false
+              jsonData:
+                httpMethod: POST
+            - name: Loki
+              uid: loki
+              type: loki
+              access: proxy
+              url: http://loki.monitoring.svc.cluster.local:3100
+              editable: false
+              jsonData:
+                derivedFields:
+                  - datasourceUid: tempo
+                    matcherRegex: '"trace_id":"([a-fA-F0-9]+)"'
+                    name: TraceID
+                    url: '$${__value.raw}'
+            - name: Tempo
+              uid: tempo
+              type: tempo
+              access: proxy
+              url: http://tempo.monitoring.svc.cluster.local:3200
+              editable: false
+              jsonData:
+                tracesToLogsV2:
+                  datasourceUid: loki
+                  filterByTraceID: true
+                  filterBySpanID: false
+                nodeGraph:
+                  enabled: true
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

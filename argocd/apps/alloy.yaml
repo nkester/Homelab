@@ -1,0 +1,214 @@
+# Sync Wave 3: Official Grafana Alloy (1.17.0 / App v1.23.0, Apache-2.0) unified
+# log and OTLP trace collector replacing EOL Promtail (Decision 3 Option A).
+# Deployed into isolated namespace monitoring-agents (PSA: privileged) with hostNetwork: false,
+# minimal RBAC (zero secrets/configmaps access — Row 2), and CI build-pod log exclusion (Row 10a).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: homelab
+    platform.homelab/layer: observability
+    platform.homelab/category: collector
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://grafana.github.io/helm-charts'
+    chart: alloy
+    targetRevision: 1.17.0
+    helm:
+      releaseName: alloy
+      values: |
+        # Explicit non-root pod securityContext (Core Invariant #10 / Closeout Audit Row 1)
+        global:
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            fsGroup: 473
+            seccompProfile:
+              type: RuntimeDefault
+
+        # Row 2: Strip all secrets/configmaps/podlogs/prometheusrules grants from Alloy ClusterRole
+        rbac:
+          create: true
+          rules:
+            - apiGroups: [""]
+              resources: ["pods", "pods/log", "namespaces", "nodes"]
+              verbs: ["get", "list", "watch"]
+
+        controller:
+          type: daemonset
+          hostNetwork: false
+          tolerations:
+            - operator: Exists
+          volumes:
+            extra:
+              - name: alloy-tmp
+                emptyDir: {}
+
+        configReloader:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+
+        alloy:
+          stabilityLevel: generally-available
+          enableReporting: false
+          storagePath: /tmp/alloy
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          mounts:
+            varlog: false
+            dockercontainers: false
+            extra:
+              - name: alloy-tmp
+                mountPath: /tmp/alloy
+          extraEnv:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          extraPorts:
+            - name: otlp-grpc
+              port: 4317
+              targetPort: 4317
+              protocol: TCP
+            - name: otlp-http
+              port: 4318
+              targetPort: 4318
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          configMap:
+            create: true
+            content: |
+              // Discover local-node pods for Kubernetes API log tailing (zero hostPath mount needed)
+              discovery.kubernetes "pods" {
+                role = "pod"
+                selectors {
+                  role  = "pod"
+                  field = "spec.nodeName=" + sys.env("NODE_NAME")
+                }
+              }
+
+              // Row 10a: Drop gitlab-runner CI build pods and argo-workflows init/wait containers
+              // to prevent unmasked CI/S3 stdout secrets from persisting in Loki/S3; drop
+              // non-Running pods to avoid tailing terminated pods
+              discovery.relabel "pod_logs" {
+                targets = discovery.kubernetes.pods.targets
+
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_phase"]
+                  regex         = "Pending|Succeeded|Failed|Unknown"
+                  action        = "drop"
+                }
+
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  regex         = "gitlab-runner"
+                  action        = "drop"
+                }
+
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+                  regex         = "argo-workflows;(init|wait)"
+                  action        = "drop"
+                }
+
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label  = "namespace"
+                }
+
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label  = "pod"
+                }
+
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_container_name"]
+                  target_label  = "container"
+                }
+
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_node_name"]
+                  target_label  = "node"
+                }
+              }
+
+              loki.source.kubernetes "pod_logs" {
+                targets    = discovery.relabel.pod_logs.output
+                forward_to = [loki.write.default.receiver]
+              }
+
+              loki.write "default" {
+                endpoint {
+                  url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+                }
+              }
+
+              // Unified in-cluster OTLP receiver (alloy.monitoring-agents.svc.cluster.local:4317/4318)
+              otelcol.receiver.otlp "default" {
+                grpc {
+                  endpoint = "0.0.0.0:4317"
+                }
+                http {
+                  endpoint = "0.0.0.0:4318"
+                }
+                output {
+                  traces = [otelcol.processor.batch.default.input]
+                }
+              }
+
+              otelcol.processor.batch "default" {
+                output {
+                  traces = [otelcol.exporter.otlp.tempo.input]
+                }
+              }
+
+              // WireGuard-encrypted East-West OTLP export to Tempo SingleBinary
+              otelcol.exporter.otlp "tempo" {
+                client {
+                  endpoint = "tempo.monitoring.svc.cluster.local:4317"
+                  tls {
+                    insecure = true
+                  }
+                }
+              }
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: monitoring-agents
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
