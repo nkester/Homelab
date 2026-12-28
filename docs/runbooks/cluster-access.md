@@ -127,7 +127,7 @@ kubectl get pods,pvc,svc -n seaweedfs -o wide
 
 * **HTTPS Gateway URL:** `https://grafana.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`, `Referrer-Policy: no-referrer`)*
 * **Namespace:** `monitoring` | **Backend Service:** `svc/kube-prometheus-stack-grafana` (`80/TCP`)
-* **Pre-Provisioned Datasources:** Prometheus (live 48h), Mimir (30d SeaweedFS S3), Loki (14d logs), Tempo (7d OTLP traces)
+* **Pre-Provisioned Datasources:** Prometheus (live 48h), Mimir (30d SeaweedFS S3), Loki (30d logs), Tempo (30d OTLP traces)
 * **In-Cluster OTLP Collector:** `alloy.monitoring-agents.svc.cluster.local:4317` (gRPC) / `:4318` (HTTP)
 
 Extract ESO-hydrated Grafana admin credentials (`admin-user` / `admin-password`):

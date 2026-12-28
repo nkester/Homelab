@@ -9,8 +9,8 @@ This directory contains declarative Kubernetes `Application` CRD manifests manag
    * **Wave -1:** System Configuration & Core API CRDs (`system-config.yaml`, `argocd-crds.yaml`, `gateway-api-crds.yaml`, `prometheus-operator-crds.yaml`).
    * **Wave 0:** Core Networking & Platform Operators (`cilium-lb-ipam.yaml`, `argo-workflows.yaml`, `gitlab-runner.yaml`, `external-secrets-operator.yaml`).
    * **Wave 1:** Storage, TLS, Serverless Operators & Service Configs (`longhorn.yaml`, `cert-manager.yaml`, `external-secrets-config.yaml`, `argo-workflows-config.yaml`, `knative-operator.yaml`, `seaweedfs-config.yaml`, `observability-config.yaml`).
-   * **Wave 2:** Storage Topology, TLS Issuers, Object Storage, Core Metrics & Serverless Control Plane (`longhorn-config.yaml`, `cert-manager-config.yaml`, `seaweedfs.yaml`, `knative-serving.yaml`, `mimir.yaml`, `kube-prometheus-stack.yaml`).
-   * **Wave 3+:** Telemetry Backends/Collectors, Gateway Routing, Service Portal, Monitors & Workload Layer (`loki.yaml`, `tempo.yaml`, `alloy.yaml`, `gateway-routes.yaml`, `forecastle.yaml`, `observability-monitors.yaml`, CloudNativePG, RStudio, VSCode).
+   * **Wave 2:** Storage Topology, TLS Issuers, Object Storage, Core LGTM Engines & Serverless Control Plane (`longhorn-config.yaml`, `cert-manager-config.yaml`, `seaweedfs.yaml`, `knative-serving.yaml`, `mimir.yaml`, `kube-prometheus-stack.yaml`, `loki.yaml`, `tempo.yaml`).
+   * **Wave 3+:** Telemetry Collectors, Monitors, Gateway Routing, Service Portal & Workload Layer (`alloy.yaml`, `observability-monitors.yaml`, `gateway-routes.yaml`, `forecastle.yaml`, CloudNativePG, RStudio, VSCode).
 3. **Active Managed Applications:**
    * [`system-config.yaml`](/argocd/apps/system-config.yaml): Sync Wave `-1` — ArgoCD System Configuration (ADR-0006).
    * [`argocd-crds.yaml`](/argocd/apps/argocd-crds.yaml): Sync Wave `-1` — Vendored ArgoCD `v3.6.4` CRDs (`ServerSideApply=true`, `prune: false`; mirrored in Talos `cluster.extraManifests` for clean DR).
@@ -33,10 +33,10 @@ This directory contains declarative Kubernetes `Application` CRD manifests manag
    * [`knative-serving.yaml`](/argocd/apps/knative-serving.yaml): Sync Wave `2` — Knative Serving `v1.24` Runtime & Kourier Gateway (`10.10.10.17`).
    * [`mimir.yaml`](/argocd/apps/mimir.yaml): Sync Wave `2` — Custom Monolithic Grafana Mimir (`3.2.7` digest-pinned, 30d SeaweedFS S3 retention; ADR-0015).
    * [`kube-prometheus-stack.yaml`](/argocd/apps/kube-prometheus-stack.yaml): Sync Wave `2` — Official `kube-prometheus-stack` (`96.11.0`, Prometheus 48h WAL + Mimir `remoteWrite`, Grafana `13.4.1`, Alertmanager, KSM, `node-exporter`).
-   * [`loki.yaml`](/argocd/apps/loki.yaml): Sync Wave `3` — Official Grafana Loki (`22.8.0` / `3.7.11`, Monolithic TSDB `v13`, 14d SeaweedFS S3 retention).
-   * [`tempo.yaml`](/argocd/apps/tempo.yaml): Sync Wave `3` — Official Grafana Tempo (`3.2.2` / `3.1.2`, SingleBinary OTLP, 7d SeaweedFS S3 retention).
-   * [`alloy.yaml`](/argocd/apps/alloy.yaml): Sync Wave `3` — Official Grafana Alloy (`1.17.0` / `v1.23.0`, DaemonSet in `monitoring-agents`, K8s API log tailing + OTLP `:4317/:4318`).
+   * [`loki.yaml`](/argocd/apps/loki.yaml): Sync Wave `2` — Official Grafana Loki (`22.8.0` / `3.7.11`, Monolithic TSDB `v13`, 30d SeaweedFS S3 retention).
+   * [`tempo.yaml`](/argocd/apps/tempo.yaml): Sync Wave `2` — Official Grafana Tempo (`3.2.2` / `3.1.2`, SingleBinary OTLP, 30d SeaweedFS S3 retention).
+   * [`alloy.yaml`](/argocd/apps/alloy.yaml): Sync Wave `3` — Official Grafana Alloy (`1.17.0` / `v1.23.0`, DaemonSet in `monitoring-agents`, non-root hardened, K8s API log tailing + OTLP `:4317/:4318`).
    * [`gateway-routes.yaml`](/argocd/apps/gateway-routes.yaml): Sync Wave `3` — Cilium `Gateway/homelab-gateway` (`10.10.10.18`, `from: Same`), Centralized `HTTPRoute`s (`lab`, `argocd`, `longhorn`, `workflows`, `s3`, `grafana`), and Backend `ReferenceGrant`s (ADR-0014).
    * [`forecastle.yaml`](/argocd/apps/forecastle.yaml): Sync Wave `3` — Hardened `stakater/Forecastle` (`2.1.4` / `v2.0.3`) LAN Launchpad at `https://lab.nkester.com` (ADR-0014).
-   * [`observability-monitors.yaml`](/argocd/apps/observability-monitors.yaml): Sync Wave `4` — Platform & Cilium/Hubble `ServiceMonitor`/`PodMonitor` CRs and custom **ORSA Homelab Platform & LGTM Health** Grafana dashboard.
+   * [`observability-monitors.yaml`](/argocd/apps/observability-monitors.yaml): Sync Wave `3` — Platform & Cilium/Hubble `ServiceMonitor`/`PodMonitor` CRs and custom **ORSA Homelab Platform & LGTM Health** Grafana dashboard.
 4. **Naming Convention:** Files in this directory must match `<feature/service-name>.yaml` (e.g., `argo-workflows.yaml`, `longhorn.yaml`).

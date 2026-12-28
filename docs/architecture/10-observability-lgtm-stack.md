@@ -16,8 +16,8 @@ Observability rests on **three telemetry pillars**—**Metrics** (numeric time-s
 | :--- | :--- | :--- | :--- |
 | **Prometheus** (`kube-prometheus-stack`) | **Edge Metrics Scraper & Alerting** | Apache-2.0 | Runs inside the cluster to actively scrape `/metrics` HTTP endpoints every 30s (Kubernetes API server, `etcd`, `scheduler`, `controller-manager`, Cilium/Hubble, Longhorn, SeaweedFS, ArgoCD, and node exporters). Holds a fast **48-hour local WAL** on Longhorn and streams all series via `remote_write` to Mimir. |
 | **Grafana Mimir** (`-target=all`) | **Long-Term Metrics Engine** (`M` in LGTM) | AGPL-3.0 | Prometheus is designed for short-term local scraping rather than durable multi-week object storage. Mimir receives Prometheus `remote_write` streams, compacts TSDB blocks, and persists **30 days** of metrics durably into **SeaweedFS S3 (`lgtm-mimir`)** while exposing a PromQL-compatible query API to Grafana. |
-| **Grafana Loki** (`Monolithic`) | **Log Aggregation Engine** (`L` in LGTM) | AGPL-3.0 | Indexes only structured Kubernetes metadata labels (`namespace`, `pod`, `container`, `node`) rather than full-text log bodies—keeping RAM and rotational-HDD usage tiny compared to Elasticsearch. Stores compressed log chunks and TSDB `v13` indexes in **SeaweedFS S3 (`lgtm-loki`)** with **14-day** retention. |
-| **Grafana Tempo** (`SingleBinary`) | **Distributed Tracing Backend** (`T` in LGTM) | AGPL-3.0 | Receives OpenTelemetry (OTLP) trace spans representing multi-service request flows (e.g., Knative functions, Argo Workflows, future ORSA pipelines) and persists trace blocks directly into **SeaweedFS S3 (`lgtm-tempo`)** with **7-day** retention (`TraceQL` searchable in Grafana). |
+| **Grafana Loki** (`Monolithic`) | **Log Aggregation Engine** (`L` in LGTM) | AGPL-3.0 | Indexes only structured Kubernetes metadata labels (`namespace`, `pod`, `container`, `node`) rather than full-text log bodies—keeping RAM and rotational-HDD usage tiny compared to Elasticsearch. Stores compressed log chunks and TSDB `v13` indexes in **SeaweedFS S3 (`lgtm-loki`)** with **30-day** retention. |
+| **Grafana Tempo** (`SingleBinary`) | **Distributed Tracing Backend** (`T` in LGTM) | AGPL-3.0 | Receives OpenTelemetry (OTLP) trace spans representing multi-service request flows (e.g., Knative functions, Argo Workflows, future ORSA pipelines) and persists trace blocks directly into **SeaweedFS S3 (`lgtm-tempo`)** with **30-day (`720h`)** retention (`TraceQL` searchable in Grafana). |
 | **Grafana** | **Unified Visualization & Explore UI** (`G` in LGTM) | AGPL-3.0 | Single pane of glass at `https://grafana.lab.nkester.com` with pre-provisioned datasources for **Prometheus** (live 48h), **Mimir** (30d long-term), **Loki** (logs), and **Tempo** (traces), enabling side-by-side correlation of metrics, logs, and traces across the entire cluster. |
 | **Grafana Alloy** (`DaemonSet`) | **Unified Telemetry Collector** (Promtail EOL Replacement) | Apache-2.0 | Runs one lightweight agent pod per bare-metal node in `monitoring-agents`. Tails running pod logs via the Kubernetes API (`pods/log`, zero `hostPath` mounts) to push to **Loki**, and exposes cluster-internal OTLP receivers (`:4317` gRPC / `:4318` HTTP) to forward distributed traces to **Tempo**. |
 | **Supporting Exporters** (`kube-state-metrics`, `node-exporter`, `Alertmanager`) | **Cluster State, OS Hardware & Alert Routing** | Apache-2.0 | `node-exporter` exposes bare-metal CPU, RAM, disk, and NIC metrics on each Talos node; `kube-state-metrics` converts Kubernetes API objects (Deployments, Nodes, Pods) into metrics; `Alertmanager` deduplicates and routes Prometheus firing alerts. |
@@ -44,8 +44,8 @@ flowchart TD
         Prom["Prometheus (48h / 8GB WAL)<br/>arbitraryFSAccess: deny | limit: 120k"]
         AM["Alertmanager (:9093)"]
         Mimir["Grafana Mimir (:8080)<br/>Monolithic StatefulSet (30d)"]
-        Loki["Grafana Loki (:3100)<br/>Monolithic TSDB v13 (14d)"]
-        Tempo["Grafana Tempo (:3200 / :4317)<br/>SingleBinary (7d)"]
+        Loki["Grafana Loki (:3100)<br/>Monolithic TSDB v13 (30d)"]
+        Tempo["Grafana Tempo (:3200 / :4317)<br/>SingleBinary (30d)"]
         Graf["Grafana (:80)<br/>Namespaced RBAC (Zero Cluster Secrets)"]
     end
 
@@ -85,11 +85,11 @@ flowchart TD
 | **`1`** | `observability-config` | `infrastructure/observability/config/` | `monitoring`, `monitoring-agents` | Declares split PSA namespaces and ESO `ExternalSecret`s (`grafana-admin-credentials`, `lgtm-s3-credentials`). |
 | **`2`** | `mimir` | `infrastructure/observability/mimir/` (`grafana/mimir:3.2.7@sha256:6d2550b3...`) | `monitoring` | Custom Monolithic Mimir `StatefulSet` (`5Gi` Longhorn PVC, `workingDir: /data`, `readOnlyRootFilesystem: true`). |
 | **`2`** | `kube-prometheus-stack` | `prometheus-community/kube-prometheus-stack` **`96.11.0`** (`v0.96.0`) | `monitoring` (`node-exporter` → `monitoring-agents`) | Prometheus, Alertmanager, Grafana (`13.4.1`), Operator, `kube-state-metrics`, `node-exporter`. |
-| **`3`** | `loki` | `grafana-community/loki` **`22.8.0`** (`3.7.11`) | `monitoring` | Monolithic Loki (`SingleBinary`, `5Gi` Longhorn PVC, TSDB `v13`, S3 `lgtm-loki`). |
-| **`3`** | `tempo` | `grafana-community/tempo` **`3.2.2`** (`3.1.2`) | `monitoring` | SingleBinary Tempo (`5Gi` Longhorn PVC, OTLP gRPC/HTTP, S3 `lgtm-tempo`). |
-| **`3`** | `alloy` | `grafana/alloy` **`1.17.0`** (`v1.23.0`) | `monitoring-agents` | Unified log (`loki.source.kubernetes`) & OTLP trace (`:4317/:4318`) DaemonSet. |
+| **`2`** | `loki` | `grafana-community/loki` **`22.8.0`** (`3.7.11`) | `monitoring` | Monolithic Loki (`SingleBinary`, `5Gi` Longhorn PVC, TSDB `v13`, 30d S3 `lgtm-loki`). |
+| **`2`** | `tempo` | `grafana-community/tempo` **`3.2.2`** (`3.1.2`) | `monitoring` | SingleBinary Tempo (`5Gi` Longhorn PVC, OTLP gRPC/HTTP, 30d S3 `lgtm-tempo`). |
+| **`3`** | `alloy` | `grafana/alloy` **`1.17.0`** (`v1.23.0`) | `monitoring-agents` | Unified log (`loki.source.kubernetes`) & OTLP trace (`:4317/:4318`) DaemonSet (non-root, `readOnlyRootFilesystem: true`). |
 | **`3`** | `gateway-routes` | `infrastructure/networking/gateway/grafana-httproute.yaml` | `gateway-system`, `monitoring` | HTTPS route `https://grafana.lab.nkester.com` + `ReferenceGrant/allow-gateway-to-grafana`. |
-| **`4`** | `observability-monitors` | `infrastructure/observability/monitors/` | `monitoring` | `ServiceMonitor`/`PodMonitor` CRs for Cilium/Hubble, ArgoCD, Longhorn, SeaweedFS, ESO, `cert-manager`, Mimir + custom **ORSA Homelab Platform & LGTM Health** Grafana dashboard. |
+| **`3`** | `observability-monitors` | `infrastructure/observability/monitors/` | `monitoring` | `ServiceMonitor`/`PodMonitor` CRs for Cilium/Hubble, ArgoCD, Longhorn, SeaweedFS, `cert-manager`, Mimir, Loki, Tempo, Alloy + custom **ORSA Homelab Platform & LGTM Health** Grafana dashboard. |
 
 ### 4.2 SeaweedFS S3 Buckets & ESO Secret Flow
 All LGTM credentials originate in Masked GitLab CI/CD Variables (`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_SECRET_KEY`, `S3_LGTM_ACCESS_KEY`, `S3_LGTM_SECRET_KEY`) and hydrate via ESO `ClusterSecretStore/gitlab-secret-store`:
@@ -106,20 +106,22 @@ All LGTM credentials originate in Masked GitLab CI/CD Variables (`GRAFANA_ADMIN_
 
 ### 5.1 Split Pod Security Admission & Least-Privilege RBAC
 * **`monitoring` (`enforce: restricted`):** Every stateful LGTM pod runs `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`, and `readOnlyRootFilesystem: true`.
-* **`monitoring-agents` (`enforce: privileged`):** Isolates `prometheus-node-exporter` (host PID/network/sysfs) and `alloy` DaemonSet from stateful backends.
+* **`monitoring-agents` (`enforce: privileged`):** Isolates `prometheus-node-exporter` (host PID/network/sysfs) and `alloy` DaemonSet from stateful backends. Although `monitoring-agents` allows privileged admission for `node-exporter`, `alloy` and its `configReloader` sidecar explicitly enforce non-root `securityContext` (`runAsNonRoot: true`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`) with zero `hostPath` mounts.
 * **Zero Cluster-Wide `secrets` RBAC:** Verified via `kubectl auth can-i`:
   * Grafana (`rbac.namespaced: true`, `configmap`-only sidecars): **no** cluster-wide `secrets` access; `GF_SECURITY_COOKIE_SECURE=true`, `GF_SECURITY_DISABLE_GRAVATAR=true`, `GF_SECURITY_SECRET_KEY` via ESO.
   * Alloy (`rbac.rules` explicit override): **only** `pods`, `pods/log`, `namespaces`, `nodes` (`get/list/watch`); **no** `secrets` or `configmaps`.
-  * `kube-state-metrics`: explicit `collectors` allowlist omitting `secrets` and `configmaps`.
+  * `kube-state-metrics`: explicit `collectors` allowlist omitting `secrets` and `configmaps` (`can-i list secrets` = `no`).
   * Prometheus: `arbitraryFSAccessThroughSMs.deny: true` and `enableAdminAPI: false`.
-* **CI Secret Hygiene:** Alloy drops `gitlab-runner` namespace pods before log shipping so raw CI build stdout cannot persist into Loki/S3.
+* **CI & Workflow Secret Hygiene:** Alloy drops `gitlab-runner` namespace pods and `argo-workflows` `init`/`wait` sidecar containers before log shipping so raw CI/S3 stdout cannot persist into Loki/S3.
 
 ### 5.2 Cilium WireGuard Encryption Scope & Talos Host Firewall
 * **Encrypted (`cilium_wg0` WireGuard):** All cross-node **pod-to-pod** telemetry traffic—Prometheus → Mimir, Alloy → Loki/Tempo, Mimir/Loki/Tempo → SeaweedFS S3, Grafana → Mimir/Loki/Tempo—is transparently encrypted at the kernel eBPF datapath layer.
 * **Plaintext Host-Network Hops (Host-Firewalled):** Because `cilium` runs `encryption.nodeEncryption: false`, host-networked scrapes (`controlplane-1` `etcd :2381`, `controller-manager :10257`, `scheduler :10259`, Cilium/Hubble `:9962–9965`, `node-exporter :9100`) and `cilium-envoy` → Grafana hops traverse VLAN 10 plaintext. All exposed host metrics ports are gated at kernel `nftables` by Talos `NetworkRuleConfig` (`infrastructure/bootstrap/main.tf`), allowing ingress **only** from `10.10.10.51–53/32` and `10.244.0.0/16` (empirically verified: external VLAN 1 `curl` to `10.10.10.51:2381` times out). Internal service mTLS is tracked to **Feature 5.4**.
 
-### 5.3 Feature 5.2 `CiliumNetworkPolicy` Observability Ingress Allowlist & Port Matrix
-Internal LGTM APIs run with `multitenancy_enabled: false` / `auth_enabled: false` on `ClusterIP` pending **Feature 5.2** Zero-Trust East-West policies. Feature 5.2 must enforce the following exact ingress allowlist (default-deny all other pods):
+### 5.3 Feature 5.2 `CiliumNetworkPolicy` Observability Allowlist & Host-Network Egress Matrix
+Internal LGTM APIs run with `multitenancy_enabled: false` / `auth_enabled: false` on `ClusterIP` pending **Feature 5.2** Zero-Trust East-West policies. Feature 5.2 must enforce **two complementary policy layers**:
+
+1. **Pod-Network Ingress Allowlists (`CiliumNetworkPolicy` in `monitoring` & `monitoring-agents`, default-deny all else):**
 
 | Target Namespace / Workload | Port / Proto | Allowed Source Namespace / Workload | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -132,7 +134,10 @@ Internal LGTM APIs run with `multitenancy_enabled: false` / `auth_enabled: false
 | `monitoring` / `grafana` | `3000/TCP` (`svc:80`) | `gateway-system` / Cilium Envoy (`host`/`ingress`) | North-South HTTPS (`https://grafana.lab.nkester.com`) |
 | `monitoring-agents` / `alloy` | `4317/TCP`, `4318/TCP` | Cluster workload namespaces (allowlisted per app) | OTLP trace ingestion from instrumented services |
 | `monitoring-agents` / `alloy` | `12345/TCP` | `monitoring/prometheus` | Alloy self-metrics scrape |
-| `monitoring-agents` / `node-exporter` | `9100/TCP` | `monitoring/prometheus` | Node hardware metrics scrape (also gated by Talos `NetworkRuleConfig`) |
+
+2. **Host-Network Metrics Protection (Workload-Namespace Egress Deny + Optional Cilium Host Firewall):**
+   * Because `etcd` (`:2381`), `kube-controller-manager` (`:10257`), `kube-scheduler` (`:10259`), Cilium/Hubble (`:9962–9965`), and `prometheus-node-exporter` (`:9100`) bind to **`hostNetwork` / node IPs**, standard pod-selector ingress `CiliumNetworkPolicy` rules do **not** filter traffic to them, and Talos `NetworkRuleConfig` permits the pod CIDR (`10.244.0.0/16`) so Prometheus can scrape across restarts.
+   * **Feature 5.2 Requirement:** Enforce **default-deny egress `CiliumNetworkPolicy`** on all non-monitoring workload namespaces (explicitly denying egress to `toEntities: [host, remote-node]` and node IPs `10.10.10.51–53/32` on ports `2381, 9100, 9962–9965, 10257, 10259`, while granting `monitoring/prometheus` egress to those host metrics ports)—and optionally layer Cilium `hostFirewall.enabled: true` (`CiliumClusterwideNetworkPolicy` with `nodeSelector`) for defense-in-depth at the node ingress layer.
 
 ---
 

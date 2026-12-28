@@ -74,7 +74,7 @@ Credentials never touch Git. GitLab CI/CD Variables (`S3_ADMIN_ACCESS_KEY`, `S3_
 
 ### 3.3 Baseline Buckets & Region Convention
 * **Standardized Region:** `homelab-local` (explicit non-AWS identifier satisfying AWS SigV4 signing scope).
-* **Provisioned Buckets:** `test-bucket`, `velero-backups` (pre-staged for Feature 5.3 Velero DR), `argo-artifacts` (active Argo Workflows artifact repository), `lgtm-loki` (14d Loki TSDB chunks), `lgtm-tempo` (7d Tempo OTLP traces), and `lgtm-mimir` (30d Mimir Prometheus metrics blocks).
+* **Provisioned Buckets:** `test-bucket`, `velero-backups` (pre-staged for Feature 5.3 Velero DR), `argo-artifacts` (active Argo Workflows artifact repository), `lgtm-loki` (30d Loki TSDB chunks), `lgtm-tempo` (30d Tempo OTLP traces), and `lgtm-mimir` (30d Mimir Prometheus metrics blocks).
 * **Online Expansion:** Volume PVCs (`2 x 50Gi` initially) use `storageClassName: longhorn` (`allowVolumeExpansion: true`) and can scale vertically online or horizontally by incrementing `volume.replicas`.
 
 ---
