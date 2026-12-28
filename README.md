@@ -36,9 +36,10 @@ Below is the folder structure for the project:
 │   ├── bootstrap            # Talos machine configs (templates)
 │   │   ├── argo-workflows   # Argo Workflows manifests
 │   │   └── gitlab-runner    # GitLab Runner manifests
-│   ├── cloud-gcp            # Google Cloud DNS subzone & hybrid DR OpenTofu IaC
-│   ├── networking           # Cilium, cert-manager, and Ingress manifests
-│   ├── serverless           # knative service manifests
+│   ├── cloud-gcp            # Google Cloud DNS subzone & hybrid DR OpenTofu IaC
+│   ├── networking           # Cilium, cert-manager, and Gateway API manifests
+│   ├── observability        # LGTM stack config, Monolithic Mimir, monitors & dashboards
+│   ├── serverless           # knative service manifests
 │   └── storage              # Longhorn and S3 configurations
 └── scripts                  # Helper scripts for talosctl or maintenance
 

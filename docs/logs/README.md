@@ -8,5 +8,6 @@ Chronological records of the lab's evolution, categorized by Epic. These logs pr
 - [Epic 3: GitOps & Analytic Stack](./epic-3.md)  
   - [Feature 3.4-R: Plane 1 State & Hardware Consolidation Refactor](./epic-3-refactor-hardware-and-state-consolidation.md)  
 - [Epic 4: Core Infrastructure Services](./epic-4.md)  
+- [Epic 5: Observability & Security Posture](./epic-5.md)  
 - [Human–AI Interaction Summaries](./interactions/)  
 

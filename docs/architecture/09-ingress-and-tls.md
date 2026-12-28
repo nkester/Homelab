@@ -41,7 +41,7 @@ flowchart TD
 ```
 
 * **Service Types:** Cilium Gateway API (`Cilium 1.20.5` standalone Envoy, `GatewayClass/cilium`), Gateway API CRDs (`v1.6.1` vendored), `cert-manager` (`v1.21.3`), and `stakater/forecastle` (`2.1.4` / `v2.0.3`). Legacy `kubernetes/ingress-nginx` is completely decommissioned.
-* **Namespaces:** `gateway-system` (centralized `Gateway/homelab-gateway`, `Certificate/lab-nkester-com-wildcard`, and all `HTTPRoute`s), `cert-manager`, `forecastle`, and backend namespaces (`argocd`, `longhorn-system`, `argo-workflows`, `seaweedfs`) each holding an exact service-scoped `ReferenceGrant`.
+* **Namespaces:** `gateway-system` (centralized `Gateway/homelab-gateway`, `Certificate/lab-nkester-com-wildcard`, and all `HTTPRoute`s), `cert-manager`, `forecastle`, and backend namespaces (`argocd`, `longhorn-system`, `argo-workflows`, `seaweedfs`, `monitoring`) each holding an exact service-scoped `ReferenceGrant`.
 * **Communication Pattern:** Outbound-only HTTPS/DNS control plane for ACME DNS-01 issuance; private RFC 1918 North-South HTTPS (`10.10.10.18:443` with `:80` → `301` redirect) and kernel-level **Cilium WireGuard** (`cilium_wg0`) East-West encryption between all cluster nodes.
 
 ---
@@ -53,7 +53,7 @@ flowchart TD
   * `infrastructure/networking/gateway-crds/` & `argocd/apps/gateway-api-crds.yaml` (Sync Wave `-1`) — Vendored `kubernetes-sigs/gateway-api` `v1.6.1` `standard-install.yaml`.
   * `infrastructure/bootstrap/main.tf` (Plane 1 OpenTofu) — Enables `gatewayAPI.enabled: true`, `encryption: { enabled: true, type: wireguard }`, and bounded Cilium Envoy resources (`50m / 128Mi` requests, `512Mi` limit).
   * `argocd/apps/cert-manager.yaml` (Sync Wave `1`) & `infrastructure/networking/cert-manager/` (`cert-manager-config.yaml`, Sync Wave `2`) — Issues `Certificate/lab-nkester-com-wildcard` directly into `gateway-system`.
-  * `infrastructure/networking/gateway/` & `argocd/apps/gateway-routes.yaml` (Sync Wave `3`) — Declares `Gateway/homelab-gateway` (`allowedRoutes.namespaces.from: Same`), HTTP→HTTPS `301` redirect, centralized `HTTPRoute`s (`lab.nkester.com`, `argocd.lab.nkester.com`, `longhorn.lab.nkester.com`, `workflows.lab.nkester.com`, `s3.lab.nkester.com` with explicit S3 request timeouts), and per-service `ReferenceGrant`s.
+  * `infrastructure/networking/gateway/` & `argocd/apps/gateway-routes.yaml` (Sync Wave `3`) — Declares `Gateway/homelab-gateway` (`allowedRoutes.namespaces.from: Same`), HTTP→HTTPS `301` redirect, centralized `HTTPRoute`s (`lab.nkester.com`, `argocd.lab.nkester.com`, `longhorn.lab.nkester.com`, `workflows.lab.nkester.com`, `s3.lab.nkester.com` with explicit S3 request timeouts, `grafana.lab.nkester.com`), and per-service `ReferenceGrant`s.
   * `argocd/apps/forecastle.yaml` (Sync Wave `3`) — Hardened non-root `stakater/forecastle` launchpad restricted to `namespaceSelector.matchNames: ["gateway-system"]`, inline data-URI icons, and `Referrer-Policy: no-referrer`.
 
 ---
@@ -97,7 +97,7 @@ Verify Cilium WireGuard mesh status across nodes:
 kubectl -n kube-system exec ds/cilium -- cilium-dbg encrypt status
 ```
 
-Verify all 5 North-South HTTPS endpoints (`200`, `200`, `200`, `200`, `403`):
+Verify all 6 North-South HTTPS endpoints (`200`, `200`, `200`, `200`, `403`, `200` on `/login`):
 ```bash
-for url in https://lab.nkester.com https://argocd.lab.nkester.com https://longhorn.lab.nkester.com https://workflows.lab.nkester.com https://s3.lab.nkester.com; do printf "%-38s -> HTTP %s\n" "$url" "$(curl -s -o /dev/null -w '%{http_code}' "$url")"; done
+for url in https://lab.nkester.com https://argocd.lab.nkester.com https://longhorn.lab.nkester.com https://workflows.lab.nkester.com https://s3.lab.nkester.com https://grafana.lab.nkester.com/login; do printf "%-42s -> HTTP %s\n" "$url" "$(curl -s -o /dev/null -w '%{http_code}' "$url")"; done
 ```
