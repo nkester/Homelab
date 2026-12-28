@@ -25,6 +25,16 @@ spec:
     helm:
       releaseName: alloy
       values: |
+        # Explicit non-root pod securityContext (Core Invariant #10 / Closeout Audit Row 1)
+        global:
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            fsGroup: 473
+            seccompProfile:
+              type: RuntimeDefault
+
         # Row 2: Strip all secrets/configmaps/podlogs/prometheusrules grants from Alloy ClusterRole
         rbac:
           create: true
@@ -38,13 +48,45 @@ spec:
           hostNetwork: false
           tolerations:
             - operator: Exists
-          mounts:
-            varlog: false
-            dockercontainers: false
+          volumes:
+            extra:
+              - name: alloy-tmp
+                emptyDir: {}
+
+        configReloader:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
 
         alloy:
           stabilityLevel: generally-available
           enableReporting: false
+          storagePath: /tmp/alloy
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          mounts:
+            varlog: false
+            dockercontainers: false
+            extra:
+              - name: alloy-tmp
+                mountPath: /tmp/alloy
           extraEnv:
             - name: NODE_NAME
               valueFrom:
@@ -77,8 +119,9 @@ spec:
                 }
               }
 
-              // Row 10a: Drop gitlab-runner CI build pods to prevent unmasked CI stdout secrets
-              // from persisting in Loki/S3; drop non-Running pods to avoid tailing terminated pods
+              // Row 10a: Drop gitlab-runner CI build pods and argo-workflows init/wait containers
+              // to prevent unmasked CI/S3 stdout secrets from persisting in Loki/S3; drop
+              // non-Running pods to avoid tailing terminated pods
               discovery.relabel "pod_logs" {
                 targets = discovery.kubernetes.pods.targets
 
@@ -91,6 +134,12 @@ spec:
                 rule {
                   source_labels = ["__meta_kubernetes_namespace"]
                   regex         = "gitlab-runner"
+                  action        = "drop"
+                }
+
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+                  regex         = "argo-workflows;(init|wait)"
                   action        = "drop"
                 }
 
