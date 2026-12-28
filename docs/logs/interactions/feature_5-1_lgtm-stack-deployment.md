@@ -1,0 +1,34 @@
+# Feature 5.1 Human–AI Interaction Summary: LGTM Stack Deployment
+
+**Date:** 2026-12-28  
+**Feature:** 5.1 — LGTM Stack Deployment  
+**Related Artifacts:** [Implementation Plan](../../implementation%20plans/feature_5-1_implementation_plan.md) | [ADR-0015](../../adr/0015-lgtm-observability-architecture.md) | [Epic Log](../epic-5.md) | [Retrospective](../../Retrospective.csv)
+
+## 1. Collaboration Arc
+Feature 5.1 exercised the full four-role multi-model lifecycle (`Architect` → `Auditor` → `Builder` → `Auditor`) across a high-blast-radius Plane 1 + Plane 2 observability rollout. The operator locked all four architectural decisions (`Option A` across Decisions 1–4) via inline editor comments on the implementation plan, followed by a dual-model pre-execution `/security-screening` (Claude Opus + Gemini Carbon) that settled 15 security rows before any HCL or YAML was authored. `Builder` (Gemini Neon) executed Phases 1–8 iteratively with operator-verified terminal gates, followed by an independent closeout `/security-screening` and `/retrospective` on `Auditor` (Gemini Carbon) that caught two mid-flight runtime-pivot side effects and documentation parity drift prior to closeout.
+
+## 2. Guardrails & Rules That Held
+- **Pre-Execution Dual-Model Screening (`role-auditor.md`):** Auditing the locked plan before coding prevented mid-build rework across split Pod Security Admission boundaries (`monitoring: restricted` vs. `monitoring-agents: privileged`), multi-node Talos `NetworkRuleConfig` host firewalling, and zero-`secrets` RBAC overrides on Grafana, Alloy, and `kube-state-metrics`.
+- **Two-Way Pushback Contract (`homelab-core.md`):** Both sides enforced safety boundaries cleanly. The operator stopped a bare `tofu plan` to mandate an off-repo `-out=` `.tfplan` artifact before a single-member control-plane apply, while `Builder` pushed back against placing raw `etcd` `.snapshot` files inside the public-mirrored repository (relying solely on `.gitignore`), converging on off-repo backup storage plus `.gitignore` defense-in-depth and post-feature deletion.
+- **Strict GitOps & Ephemeral Validation (`role-builder.md`):** Every cluster mutation—including the temporary end-to-end LGTM smoke suite and post-audit Alloy hardening—flowed exclusively through Git commits and two-step feature-branch → `argocd-deploy` merges, with zero imperative `kubectl` cluster mutations.
+- **Closeout Cross-Model Audit (`security-screening/SKILL.md`):** Independent review on Carbon caught two subtle consequences of `Builder`'s runtime pivots: Alloy remaining `UID 0` after dropping `hostPath` `/var/log/pods`, and `hostNetwork` endpoints bypassing the blueprint's pod-ingress `CiliumNetworkPolicy` assumption after disabling `kubeRBACProxy`.
+
+## 3. Agent Blind Spots & Human Pushback
+- **Premature Symptom Fixing on Transient Replay Errors:** When `Builder` staged a Mimir `ingestion_rate` edit after seeing `429` log entries, the operator halted the commit, flagged the UTC (`20:48Z`) vs. local (`15:52 EST`) timestamp alignment and cleared UI errors, and requested a holistic cross-stack log check. That pause eliminated an unnecessary config commit and surfaced the actual steady-state faults (`kube-apiserver` exceeding `enforcedSampleLimit` and Alloy retrying stale `NodeShutdown` pods).
+- **Challenging Documentation-Only Remediation:** When the closeout audit flagged `hostNetwork` endpoints bypassing pod-ingress policies, the operator challenged why the suggested remediation modified only documentation. That question forced a clearer boundary explanation and drove binding Feature 5.2 DoD tracking directly into `docs/HomeLab_Project_Roadmap.csv`.
+- **Ambiguous Storage Layering in Diagrams:** Inline operator review on `docs/architecture/10-observability-lgtm-stack.md` flagged that showing direct arrows to both SeaweedFS and Longhorn without a `SeaweedFS -> Longhorn` edge obscured the layered storage architecture, prompting a clearer separation between durable S3 retention and direct WAL/SQLite PVCs.
+- **Implicit Remote-State Verification & Strict Dry-Run Boundaries:** During retrospective review, the operator caught that `Builder` had skipped prompting `./init-state.sh` before `tofu plan` (obscuring confirmation that GitLab HTTP remote state `homelab-bootstrap` was active) and insisted that `kubectl apply` be explicitly restricted to `--dry-run` checks only.
+
+## 4. Workflow & Context Friction
+- **Schema & Runtime Path Churn:** Failing to verify exact upstream scalar types and writable runtime directories upfront (`envoy.prometheus.port` requiring a string, removed Loki `bloomCompactor` keys, misplaced Alloy `mounts`, and four iterative Mimir `readOnlyRootFilesystem: true` fixes) produced avoidable `fix:` commits and extra `argocd-deploy` merges.
+- **Heuristic Cardinality Ceilings:** Guessing initial Prometheus sample limits (`15000`, then `50000`) and Mimir series limits (`150000`) without measuring `kube-apiserver`'s live `~77k`-sample payload caused repeated target flapping and three limit-ratcheting commits.
+- **Shell & UI Prompt Ergonomics:** Unexpanded `=~/...` tilde paths, unquoted `-o custom-columns=...` specs, no-newline `--raw` outputs, and placing PromQL queries in copyable code blocks next to terminal commands caused avoidable retry turns.
+- **Plan-Memory Documentation Drift:** Phase 8-B documentation initially reflected early plan values (`14d`/`7d` retentions, Sync Waves `3`/`4`, and a non-existent `ESO` monitor) instead of the committed YAML (`30d`/`720h`, Waves `2`/`3`), requiring a parity pass after closeout screening.
+
+## 5. `.agents/` Evolution
+Codified five concrete guardrails directly in `.agents/rules/role-builder.md`:
+1. **Pre-Commit Schema & Read-Only Dry-Run Gate:** Verify upstream scalar types (`string` vs. `integer`) via `helm show values`/`values.schema.json`, validate strictly via non-mutating checks (`helm template`, `kubectl kustomize`, `tofu validate`, or `kubectl apply --dry-run=client`/`--dry-run=server` only), and audit all writable paths upfront under `readOnlyRootFilesystem: true`.
+2. **OpenTofu Remote-State & Locked-Plan Gate:** Explicitly run `./init-state.sh` before `tofu plan -out=/home/neil/homelab-backups/<phase>.tfplan` on every Plane 1 or Cloud OpenTofu phase.
+3. **Mid-Flight Pivot Re-Audit & Steady-State Triage:** Re-audit `securityContext`/trust boundaries on runtime pivots, verify UTC timestamps and `--since=10m` steady-state logs before reactive edits, and target `>=1.5x` measured cardinality headroom.
+4. **Shell & UI Prompt Ergonomics (`Pre-Output Self-Check` #6):** Mandate explicit `/home/neil/...` or `$HOME` after `=` flags, single-quoted `custom-columns`, `--raw` newline callouts, and distinct labeling for UI-only queries.
+5. **Manifest-Grounded Re-Baselining:** Extract all version pins, sync waves, retentions, and monitor inventories directly from committed YAML rather than plan prose or session memory.

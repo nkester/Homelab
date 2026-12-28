@@ -167,11 +167,11 @@ Legend:
 
 🔵 Epic 5: Observability & Security Posture
 
-  🔵 Feature 5.1: LGTM Stack Deployment
+  ✅ Feature 5.1: LGTM Stack Deployment
 
       - Implement the Loki, Grafana, Tempo, and Mimir stack for instrumentation and observability.
 
-  🔲 Feature 5.2: Network Policies
+  🔵 Feature 5.2: Network Policies
 
       - Enforce default-deny in-cluster CiliumNetworkPolicies (including SeaweedFS & LGTM telemetry API isolation), ClusterSecretStore namespace allowlisting, ER605 L3 inter-VLAN default-deny ACLs (VLAN 1 -> VLAN 10 with admin workstation allowlist), and operator CRD cascade-delete guardrails.
 
