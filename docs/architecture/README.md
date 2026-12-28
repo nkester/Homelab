@@ -70,3 +70,4 @@ graph TD
 | Object Storage (SeaweedFS S3) | Layer III | Complete | [07-object-storage-foundation.md](./07-object-storage-foundation.md) |
 | Serverless Execution (Knative) | Layer III | Complete | [08-serverless-execution.md](./08-serverless-execution.md) |
 | Ingress, TLS & Cloud DNS Edge | Layer III | Complete | [09-ingress-and-tls.md](./09-ingress-and-tls.md) |
+| Observability (LGTM Stack) | Layer III | Complete | [10-observability-lgtm-stack.md](./10-observability-lgtm-stack.md) |

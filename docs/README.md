@@ -39,6 +39,7 @@ Documentation and configurations are organized by functional layers to isolate f
 - **[External Secrets Management](./architecture/06-external-secrets-integration.md)**: Integration with GitLab CI/CD Variables via External Secrets Operator.
 - **[Serverless Execution (Knative)](./architecture/08-serverless-execution.md)**: Scale-to-zero FaaS control plane, Kourier gateway, and Argo Workflows triggers.
 - **[Gateway API, WireGuard TLS & Cloud DNS Edge](./architecture/09-ingress-and-tls.md)**: Automated Let's Encrypt wildcard TLS (`*.lab.nkester.com`), Cilium Gateway API (`10.10.10.18`), WireGuard East-West encryption, and the `stakater/Forecastle` launchpad (`https://lab.nkester.com`).
+- **[Observability (LGTM Stack)](./architecture/10-observability-lgtm-stack.md)**: Full-stack FOSS telemetry (Loki, Grafana, Tempo, Mimir, Prometheus & Grafana Alloy) backed by SeaweedFS S3, Talos `NetworkRuleConfig` host firewalling, and `https://grafana.lab.nkester.com`.
 
 ### Layer IV: Workload Layer
 *Focus: Analytic applications and data persistence.*

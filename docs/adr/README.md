@@ -24,3 +24,4 @@ Scope: Historical records of pivot points.
 | [ADR-0012](./0012-ingress-tls-and-nginx-retirement.md) | Hybrid Cloud DNS-01 Wildcard TLS Strategy & Ingress NGINX Retirement Plan | Accepted (Fulfilled by ADR-0014) | 2026-11-29 |
 | [ADR-0013](./0013-seaweedfs-s3-architecture.md) | SeaweedFS Modular FOSS S3 Object Storage Architecture | Accepted | 2026-12-03 |
 | [ADR-0014](./0014-cilium-gateway-api-wireguard-and-forecastle-portal.md) | Cilium Gateway API Cutover, WireGuard East-West Encryption & Forecastle Launchpad | Accepted | 2026-12-09 |
+| [ADR-0015](./0015-lgtm-observability-architecture.md) | LGTM Observability Stack Architecture (Mimir, Loki, Tempo, Grafana, Prometheus & Alloy) | Accepted | 2026-12-27 |

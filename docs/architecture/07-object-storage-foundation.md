@@ -67,13 +67,14 @@ SeaweedFS is deployed via two ArgoCD Applications to guarantee Secret hydration 
 * **`infrastructure/networking/ingress/seaweedfs-s3-ingress.yaml` (Sync Wave `3` via `ingress-routes`):** Exposes `https://s3.lab.nkester.com` → `seaweedfs-s3:8333` with `proxy-body-size: "0"`, `proxy-request-buffering: "off"`, and `proxy-buffering: "off"`.
 
 ### 3.2 Multi-Identity Zero-Token-in-Git IAM Governance
-Credentials never touch Git. GitLab CI/CD Variables (`S3_ADMIN_ACCESS_KEY`, `S3_ADMIN_SECRET_KEY`, `S3_ARGO_ACCESS_KEY`, `S3_ARGO_SECRET_KEY`) hydrate `seaweedfs_s3_config` with least-privilege scoping:
+Credentials never touch Git. GitLab CI/CD Variables (`S3_ADMIN_ACCESS_KEY`, `S3_ADMIN_SECRET_KEY`, `S3_ARGO_ACCESS_KEY`, `S3_ARGO_SECRET_KEY`, `S3_LGTM_ACCESS_KEY`, `S3_LGTM_SECRET_KEY`) hydrate `seaweedfs_s3_config` with least-privilege scoping:
 * **`admin`:** `["Admin", "Read", "Write", "List", "Tagging"]` (cluster administration, migration, Velero DR bucket management).
 * **`argo-workflows`:** `["Read:argo-artifacts", "Write:argo-artifacts", "List:argo-artifacts"]` (strictly isolated to `argo-artifacts`; hydrated separately into `argo-workflows/argo-workflows-s3-creds`).
+* **`lgtm-observability`:** `["Read/Write/List"]` strictly scoped to `lgtm-loki`, `lgtm-tempo`, and `lgtm-mimir` (hydrated separately into `monitoring/lgtm-s3-credentials` for Mimir, Loki, and Tempo).
 
 ### 3.3 Baseline Buckets & Region Convention
 * **Standardized Region:** `homelab-local` (explicit non-AWS identifier satisfying AWS SigV4 signing scope).
-* **Provisioned Buckets:** `test-bucket`, `velero-backups` (pre-staged for Feature 5.3 Velero DR), `argo-artifacts` (active Argo Workflows artifact repository).
+* **Provisioned Buckets:** `test-bucket`, `velero-backups` (pre-staged for Feature 5.3 Velero DR), `argo-artifacts` (active Argo Workflows artifact repository), `lgtm-loki` (14d Loki TSDB chunks), `lgtm-tempo` (7d Tempo OTLP traces), and `lgtm-mimir` (30d Mimir Prometheus metrics blocks).
 * **Online Expansion:** Volume PVCs (`2 x 50Gi` initially) use `storageClassName: longhorn` (`allowVolumeExpansion: true`) and can scale vertically online or horizontally by incrementing `volume.replicas`.
 
 ---

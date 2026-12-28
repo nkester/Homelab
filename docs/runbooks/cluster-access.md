@@ -11,6 +11,7 @@ Centralized reference for accessing management UIs over automated Let's Encrypt 
 | **Argo Workflows UI & API** | `https://workflows.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `argo-workflows/argo-workflows-server:2746` | Ephemeral `Bearer` SA Token (`client` mode) |
 | **Longhorn Storage UI** | `https://longhorn.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `longhorn-system/longhorn-frontend:80` | LAN Isolation *(Feature 5.5 ExternalAuth)* |
 | **SeaweedFS S3 API** | `https://s3.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `seaweedfs/seaweedfs-s3:8333` | AWS SigV4 (`region: homelab-local`) |
+| **Grafana Observability UI** | `https://grafana.lab.nkester.com` | `10.10.10.18` | HTTPS (Cilium Gateway TLS 1.3) | `monitoring/kube-prometheus-stack-grafana:80` | ESO Admin Credentials (`grafana-admin-credentials`) |
 | **Knative Serverless (`fn`)** | `http://<svc>-<ns>.fn.lab.nkester.com` | `10.10.10.17` | HTTP (Kourier Envoy) | `knative-serving/kourier:80` | Workload-specific |
 | **Kubernetes API Server** | `https://10.10.10.10:6443` | `10.10.10.10` | HTTPS (Talos Cluster PKI) | Control Plane (`controlplane-1`) | Client Cert (`kubeconfig`) |
 
@@ -98,7 +99,7 @@ kubectl get ksvc,revision -A
 
 * **External HTTPS S3 API:** `https://s3.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`; AWS SigV4 required; `region: homelab-local`)*
 * **In-Cluster S3 API:** `http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333`
-* **Namespace:** `seaweedfs` | **Provisioned Buckets:** `test-bucket`, `velero-backups`, `argo-artifacts`
+* **Namespace:** `seaweedfs` | **Provisioned Buckets:** `test-bucket`, `velero-backups`, `argo-artifacts`, `lgtm-loki`, `lgtm-tempo`, `lgtm-mimir`
 * **Admin UIs (`ClusterIP`-Only — No Native Auth):** Master (`:9333`) and Filer (`:8888`) are intentionally isolated from North-South Gateway routing.
 
 Verify SigV4 authentication gate on external HTTPS S3 endpoint (unauthenticated `GET /` must return `403`):
@@ -122,7 +123,34 @@ kubectl get pods,pvc,svc -n seaweedfs -o wide
 
 ---
 
-## 7. Core Cluster Health Checks (Read-Only)
+## 7. Grafana & LGTM Observability Stack (ADR-0015)
+
+* **HTTPS Gateway URL:** `https://grafana.lab.nkester.com` *(Let's Encrypt Wildcard TLS via `10.10.10.18`, `Referrer-Policy: no-referrer`)*
+* **Namespace:** `monitoring` | **Backend Service:** `svc/kube-prometheus-stack-grafana` (`80/TCP`)
+* **Pre-Provisioned Datasources:** Prometheus (live 48h), Mimir (30d SeaweedFS S3), Loki (14d logs), Tempo (7d OTLP traces)
+* **In-Cluster OTLP Collector:** `alloy.monitoring-agents.svc.cluster.local:4317` (gRPC) / `:4318` (HTTP)
+
+Extract ESO-hydrated Grafana admin credentials (`admin-user` / `admin-password`):
+```bash
+kubectl get secret -n monitoring grafana-admin-credentials -o jsonpath='{.data.admin-user}' | base64 --decode
+```
+
+```bash
+kubectl get secret -n monitoring grafana-admin-credentials -o jsonpath='{.data.admin-password}' | base64 --decode
+```
+
+Fallback port-forwards if Gateway is under maintenance (Grafana `http://localhost:3000`, Prometheus `http://localhost:9090`):
+```bash
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
+```
+
+```bash
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090
+```
+
+---
+
+## 8. Core Cluster Health Checks (Read-Only)
 
 Verify all Talos nodes and Kubernetes API readiness:
 ```bash
